@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.4.1] - 2026-12-08 (Autify-Evo — Hotfix Profilo Multidimensionale su Scale Parziali)
+
+### Fixed
+- **Profilo Multidimensionale (`MultidimensionalView.tsx`):** risolto il bug per cui un `404` su una scala non ancora compilata interrompeva `Promise.all` azzerando lo storico e i grafici di tutte le altre scale dell'utente. Ora le scale non compilate vengono gestite con fallback silenzioso e *Scale Compilate* mostra solo le scale effettivamente valutate.
+
 ## [5.4.0] - 2026-12-08 (Autify-Evo — Confronto Multi-Scala per Dominio & Foto Profilo Utente)
 
 ### Added

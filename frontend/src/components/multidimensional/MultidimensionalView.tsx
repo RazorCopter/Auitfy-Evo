@@ -214,15 +214,14 @@ export function MultidimensionalView({
 
       await Promise.all(
         histScales.map(async (sc) => {
-          const hist = await autifyApi.getAggregatedEvaluationHistory(
-            patient.id,
-            sc.id
-          );
+          const hist = await autifyApi
+            .getAggregatedEvaluationHistory(patient.id, sc.id)
+            .catch(() => [] as AggregatedEvaluation[]);
           const sorted = [...hist].sort((a, b) =>
             b.data_compilazione.localeCompare(a.data_compilazione)
           );
-          nextHistories[sc.id] = sorted;
           if (sorted.length > 0) {
+            nextHistories[sc.id] = sorted;
             defaultSelected.push(sorted[0].id_valutazione);
             try {
               const an = await autifyApi.getEvaluationAnalysis(
@@ -236,6 +235,7 @@ export function MultidimensionalView({
         })
       );
 
+      setScales(histScales.filter((sc) => (nextHistories[sc.id]?.length ?? 0) > 0));
       setHistories(nextHistories);
       setAnalyses(nextAnalyses);
       setSelectedEvalIds(defaultSelected);
