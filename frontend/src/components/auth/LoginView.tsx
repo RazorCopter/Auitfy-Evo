@@ -155,14 +155,15 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
   };
 
   return (
-    <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden p-4">
+    <div className="relative isolate flex min-h-screen w-full items-center justify-center overflow-hidden bg-slate-950 p-4">
       {/* Video di sfondo originale Autify */}
       <video
         autoPlay
         loop
         muted
         playsInline
-        className="fixed inset-0 -z-20 h-full w-full object-cover"
+        preload="auto"
+        className="fixed inset-0 z-0 h-full w-full object-cover pointer-events-none"
       >
         <source src="/videos/background.mp4" type="video/mp4" />
       </video>
@@ -170,7 +171,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
       {/* Overlay semitrasparente scuro al 45% per contrasto ottimale */}
       <div
         aria-hidden="true"
-        className="fixed inset-0 -z-10 bg-black/45 backdrop-blur-[2px]"
+        className="fixed inset-0 z-10 bg-black/45 backdrop-blur-[2px] pointer-events-none"
       />
 
       <motion.div
@@ -184,7 +185,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
         transition={
           shakeKey > 0 ? { duration: 0.36, ease: "easeInOut" } : AUTIFY_SPRING
         }
-        className="w-full max-w-md rounded-3xl border border-white/25 bg-white/95 p-8 shadow-2xl backdrop-blur-md"
+        className="relative z-20 w-full max-w-md rounded-3xl border border-white/25 bg-white/95 p-8 shadow-2xl backdrop-blur-md"
       >
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="mb-4 rounded-2xl bg-slate-900/95 px-5 py-3 shadow-sm">
