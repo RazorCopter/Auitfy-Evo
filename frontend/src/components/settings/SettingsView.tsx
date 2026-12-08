@@ -13,6 +13,9 @@ import {
   Upload,
   KeyRound,
   UserPlus,
+  Settings as SettingsIcon,
+  Bot,
+  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
@@ -363,13 +366,18 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-4 sm:px-6 lg:px-8">
-      <div>
-        <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-primary">
-          Configurazione
-        </p>
-        <h1 className="mt-0.5 text-2xl font-extrabold text-foreground">
-          Impostazioni di Sistema
-        </h1>
+      <div className="flex items-center gap-3.5">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/25">
+          <SettingsIcon className="h-6 w-6" />
+        </div>
+        <div>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-amber-600">
+            Configurazione
+          </p>
+          <h1 className="text-2xl font-extrabold text-foreground">
+            Impostazioni di Sistema
+          </h1>
+        </div>
       </div>
 
       <Tabs defaultValue={isAdmin ? "ai" : "license"} className="space-y-4">
@@ -413,14 +421,26 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
           <TabsContent value="ai">
             <div className="autify-surface-card p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-base font-extrabold">Provider IA Multi-Gateway</h2>
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-sm shadow-violet-500/25">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-extrabold">
+                      Provider IA Multi-Gateway
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Scegli il motore di generazione per le relazioni educative
+                    </p>
+                  </div>
+                </div>
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={handleTestAi}
                     disabled={testingAi}
-                    className="gap-1.5 rounded-xl"
+                    className="gap-1.5 rounded-xl bg-white/80 hover:bg-white"
                   >
                     <PlugZap className="h-4 w-4" />
                     {testingAi ? "Test..." : "Test Connessione"}
@@ -429,7 +449,7 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
                     size="sm"
                     onClick={handleSaveAi}
                     disabled={savingAi}
-                    className="gap-1.5 rounded-xl font-bold"
+                    className="gap-1.5 rounded-xl font-bold shadow-xs"
                   >
                     <Save className="h-4 w-4" />
                     {savingAi ? "Salvataggio..." : "Salva Configurazione"}
@@ -437,19 +457,64 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div className="space-y-1.5">
-                  <Label>Provider attivo</Label>
-                  <select
-                    value={provider}
-                    onChange={(e) => setProvider(e.target.value as AIProvider)}
-                    className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm font-semibold"
-                  >
-                    <option value="gemini">Google Gemini</option>
-                    <option value="openai">OpenAI</option>
-                    <option value="openai_compatible">OpenAI-Compatible</option>
-                  </select>
-                </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {(
+                  [
+                    {
+                      id: "gemini",
+                      title: "Google Gemini",
+                      desc: "Modelli Google AI nativi",
+                      icon: Sparkles,
+                      tone: "from-blue-500 to-indigo-600",
+                    },
+                    {
+                      id: "openai",
+                      title: "OpenAI",
+                      desc: "GPT-4o / Responses API",
+                      icon: Bot,
+                      tone: "from-emerald-500 to-teal-600",
+                    },
+                    {
+                      id: "openai_compatible",
+                      title: "OpenAI-Compatible",
+                      desc: "Gateway custom / vLLM / proxy",
+                      icon: Globe,
+                      tone: "from-violet-500 to-purple-600",
+                    },
+                  ] as const
+                ).map((item) => {
+                  const Icon = item.icon;
+                  const active = provider === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setProvider(item.id)}
+                      className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left transition-all ${
+                        active
+                          ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
+                          : "border-border/80 bg-white/70 hover:bg-white hover:border-primary/30"
+                      }`}
+                    >
+                      <div
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${item.tone} text-white shadow-xs`}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-foreground truncate">
+                          {item.title}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {item.desc}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
                 {provider === "gemini" && (
                   <>

@@ -13,6 +13,10 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Users as UsersIcon,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
@@ -44,6 +48,64 @@ interface UsersViewProps {
   initialSemanticFilter?: SemanticPatientFilter | null;
   onOpenMultidimensional: (patient: Patient) => void;
   onStartEvaluation: (patient: Patient, scaleId?: string) => void;
+}
+
+const AVATAR_GRADIENTS = [
+  "from-blue-500 to-indigo-600",
+  "from-emerald-500 to-teal-600",
+  "from-violet-500 to-purple-600",
+  "from-amber-500 to-orange-500",
+  "from-rose-500 to-pink-600",
+  "from-sky-500 to-cyan-600",
+];
+
+function getPatientStatusStyle(status?: string | null): {
+  label: string;
+  className: string;
+} {
+  const s = (status ?? "").toLowerCase();
+  if (s === "coperti" || s === "coperto") {
+    return {
+      label: "Coperto",
+      className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    };
+  }
+  if (s === "scaduti" || s === "scaduto") {
+    return {
+      label: "Scaduto",
+      className: "border-red-200 bg-red-50 text-red-700",
+    };
+  }
+  if (s === "in_scadenza") {
+    return {
+      label: "In scadenza",
+      className: "border-amber-200 bg-amber-50 text-amber-800",
+    };
+  }
+  if (s === "mai_valutati" || s === "mai_valutato") {
+    return {
+      label: "Mai valutato",
+      className: "border-violet-200 bg-violet-50 text-violet-700",
+    };
+  }
+  return {
+    label: "Incompleto",
+    className: "border-blue-200 bg-blue-50 text-blue-700",
+  };
+}
+
+function getScaleChipStyle(state?: string): string {
+  const s = (state ?? "").toLowerCase();
+  if (s === "valida") {
+    return "border-emerald-200/80 bg-emerald-50/90 text-emerald-700";
+  }
+  if (s === "in_scadenza") {
+    return "border-amber-200/80 bg-amber-50/90 text-amber-800";
+  }
+  if (s === "scaduta" || s === "scaduto") {
+    return "border-red-200/80 bg-red-50/90 text-red-700";
+  }
+  return "border-slate-200/80 bg-slate-50 text-slate-500";
 }
 
 const SEMANTIC_FILTERS: { id: SemanticPatientFilter; label: string; tone: string }[] = [
@@ -241,13 +303,18 @@ export function UsersView({
     <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-4 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-primary">
-            Anagrafica
-          </p>
-          <h1 className="mt-0.5 text-2xl font-extrabold text-foreground">
-            Gestione Utenza ({total})
-          </h1>
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/25">
+            <UsersIcon className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-emerald-600">
+              Anagrafica
+            </p>
+            <h1 className="text-2xl font-extrabold text-foreground">
+              Gestione Utenza ({total})
+            </h1>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -391,90 +458,150 @@ export function UsersView({
         </div>
       ) : viewMode === "grid" ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {patients.map((p) => (
-            <motion.div
-              key={p.id}
-              layout
-              transition={AUTIFY_SPRING}
-              className="autify-surface-card autify-surface-card-hover p-5 flex flex-col justify-between gap-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="text-base font-extrabold text-foreground truncate">
-                    {p.cognome} {p.nome}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    ID: {p.id} {p.data_nascita ? `· Nato il ${p.data_nascita}` : ""}
-                  </p>
-                </div>
-                <Badge variant={p.attivo ? "default" : "secondary"}>
-                  {p.attivo ? "Attivo" : "Archiviato"}
-                </Badge>
-              </div>
+          {patients.map((p, idx) => {
+            const initials = `${(p.cognome?.[0] ?? "").toUpperCase()}${
+              (p.nome?.[0] ?? "").toUpperCase()
+            }` || "UT";
+            const avatarGradient =
+              AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
+            const statusStyle = getPatientStatusStyle(p.stato_valutazioni);
+            const scaleMap = p.stato_scale ?? {};
+            const scaleChips = [
+              {
+                key: "pos",
+                label: "POS",
+                present: Boolean(p.ultimo_pos_compilato || scaleMap.pos),
+                state: scaleMap.pos?.stato,
+              },
+              {
+                key: "san_martin",
+                label: "San Martín",
+                present: Boolean(
+                  p.ultimo_san_martin_compilato || scaleMap.san_martin
+                ),
+                state: scaleMap.san_martin?.stato,
+              },
+              {
+                key: "sis",
+                label: "SIS",
+                present: Boolean(p.ultimo_sis_compilato || scaleMap.sis),
+                state: scaleMap.sis?.stato,
+              },
+            ].filter((c) => c.present);
 
-              <div className="flex flex-wrap gap-1.5 text-[11px]">
-                {p.stato_valutazioni && (
-                  <Badge variant="outline">{p.stato_valutazioni}</Badge>
-                )}
-                {p.ultimo_pos_compilato && (
-                  <Badge variant="secondary">POS</Badge>
-                )}
-                {p.ultimo_san_martin_compilato && (
-                  <Badge variant="secondary">San Martín</Badge>
-                )}
-                {p.ultimo_sis_compilato && (
-                  <Badge variant="secondary">SIS</Badge>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                <div className="flex gap-1.5">
-                  <Button
-                    size="sm"
-                    onClick={() => onOpenMultidimensional(p)}
-                    className="gap-1.5 rounded-xl text-xs font-bold"
-                  >
-                    <Activity className="h-3.5 w-3.5" />
-                    Profilo
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      onStartEvaluation(p, scales[0]?.id)
-                    }
-                    className="gap-1.5 rounded-xl text-xs font-semibold"
-                  >
-                    <FilePlus2 className="h-3.5 w-3.5" />
-                    Valuta
-                  </Button>
-                </div>
-                {isAdmin && (
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => openEditDialog(p)}
-                      aria-label="Modifica utente"
-                      className="h-8 w-8 rounded-lg"
+            return (
+              <motion.div
+                key={p.id}
+                layout
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ ...AUTIFY_SPRING, delay: Math.min(idx * 0.03, 0.24) }}
+                className="autify-surface-card autify-surface-card-hover relative overflow-hidden p-5 flex flex-col justify-between gap-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${avatarGradient} text-xs font-extrabold text-white shadow-sm`}
                     >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <HoldButton
-                      variant="red"
-                      holdDuration={1100}
-                      holdingLabel="Tieni premuto..."
-                      completeLabel="Eliminato"
-                      onHoldComplete={() => handleDeletePatient(p.id)}
-                      className="h-8 min-w-0 px-2.5 text-xs"
-                    >
-                      Elimina
-                    </HoldButton>
+                      {initials}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-base font-extrabold text-foreground truncate">
+                        {p.cognome} {p.nome}
+                      </h3>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {p.data_nascita ? `Nato il ${p.data_nascita}` : `ID: ${p.id}`}
+                      </p>
+                    </div>
                   </div>
-                )}
-              </div>
-            </motion.div>
-          ))}
+                  <Badge
+                    variant={p.attivo ? "default" : "secondary"}
+                    className={
+                      p.attivo
+                        ? "bg-emerald-500/12 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-500/15 shadow-none"
+                        : ""
+                    }
+                  >
+                    {p.attivo ? "Attivo" : "Archiviato"}
+                  </Badge>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {p.stato_valutazioni && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-bold ${statusStyle.className}`}
+                    >
+                      {statusStyle.label}
+                    </span>
+                  )}
+                  {scaleChips.map((chip) => (
+                    <span
+                      key={chip.key}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${getScaleChipStyle(
+                        chip.state
+                      )}`}
+                    >
+                      {chip.state === "valida" ? (
+                        <CheckCircle2 className="h-3 w-3" />
+                      ) : chip.state === "in_scadenza" ? (
+                        <Clock className="h-3 w-3" />
+                      ) : chip.state === "scaduta" ? (
+                        <AlertCircle className="h-3 w-3" />
+                      ) : null}
+                      {chip.label}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+                  <div className="flex gap-1.5">
+                    <Button
+                      size="sm"
+                      onClick={() => onOpenMultidimensional(p)}
+                      className="gap-1.5 rounded-xl text-xs font-bold shadow-xs"
+                    >
+                      <Activity className="h-3.5 w-3.5" />
+                      Profilo
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        onStartEvaluation(p, scales[0]?.id)
+                      }
+                      className="gap-1.5 rounded-xl bg-white/80 text-xs font-semibold hover:bg-white"
+                    >
+                      <FilePlus2 className="h-3.5 w-3.5" />
+                      Valuta
+                    </Button>
+                  </div>
+                  {isAdmin && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => openEditDialog(p)}
+                        aria-label="Modifica utente"
+                        className="h-8 w-8 rounded-lg hover:bg-secondary"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <HoldButton
+                        variant="red"
+                        holdDuration={1100}
+                        holdingLabel="Tieni premuto..."
+                        completeLabel="Eliminato"
+                        onHoldComplete={() => handleDeletePatient(p.id)}
+                        className="h-8 min-w-0 px-2.5 text-xs"
+                      >
+                        Elimina
+                      </HoldButton>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })}
         </div>
       ) : (
         <div className="autify-surface-card overflow-x-auto">

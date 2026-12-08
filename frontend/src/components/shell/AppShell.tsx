@@ -161,12 +161,12 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen w-full bg-background text-foreground">
+    <div className="flex min-h-screen w-full autify-aurora-canvas text-foreground">
       {/* Desktop Sidebar */}
       <motion.aside
-        animate={{ width: expanded ? 224 : 76 }}
+        animate={{ width: expanded ? 228 : 78 }}
         transition={prefersReduced ? { duration: 0.1 } : AUTIFY_SPRING}
-        className="hidden md:flex shrink-0 flex-col border-r border-border bg-card z-20"
+        className="hidden md:flex shrink-0 flex-col border-r border-border/80 bg-white/85 backdrop-blur-xl shadow-[4px_0_24px_-12px_rgba(17,26,46,0.08)] z-20"
       >
         <div className="flex items-center justify-center px-3 pt-5 pb-4">
           <img

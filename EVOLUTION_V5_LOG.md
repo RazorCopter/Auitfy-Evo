@@ -7,11 +7,11 @@
 
 ## Stato Corrente & Prossimo Passo
 
-- **Wave completata:** `Wave 5` (`MT-Q1`, `MT-Q2`, `MT-Q3`) — **Rilascio v5.0.0 completato**
-- **Modello utilizzato:** **`Hydrogen`**
+- **Wave completata:** `v5.2.0` — **Dashboard Bugfix & Premium Visual Elevation**
+- **Modello utilizzato:** **`Autify-Evo`**
 - **Stato:** `COMPLETATO`
-- **Ultimo aggiornamento:** `2026-12-08 20:50 CET`
-- **Prossima azione esatta:** Nessuna — il nuovo frontend **Autify-Evo v5.0.0** è completo, verificato e pronto su `https://github.com/RazorCopter/Auitfy-Evo.git`.
+- **Ultimo aggiornamento:** `2026-12-08 22:50 CET`
+- **Prossima azione esatta:** Nessuna — `v5.2.0` verificato (`typecheck` / `lint` / `build` / Regola 1) e pronto per deploy su `autify-admin`.
 
 ---
 

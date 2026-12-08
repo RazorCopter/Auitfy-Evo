@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.2.0] - 2026-12-08 (Autify-Evo — Dashboard Bugfix & Premium Visual Elevation)
+
+### Fixed
+- **Dashboard `RingChart` Copertura Documentale:** risolto il bug del contatore centrale che sommava tutti gli anelli (`240%`) sostituendolo con un overlay sincronizzato `NumberFlow` che mostra la copertura complessiva reale (`60%`) a riposo e il valore dell'anello puntato in hover.
+- **Dashboard Azioni Prioritarie:** allineati i campi dell'endpoint `/dashboard-stats` (`paziente_cognome`, `paziente_nome`, `scala_nome`, `stato_scala`, `giorni_da_ultima_valutazione`) eliminando le righe senza nominativo e formattando gli stati in italiano (`Scaduto`, `In scadenza`, `Incompleto`, `Mai valutato`).
+- **Dashboard Grafici Inferiori (overflow & scala):** risolto il debordamento di `AreaChart` e `BarChart` fuori dalle card (`aspectRatio="auto"` con altezza esplicita e `<Grid>` + `<YAxis>`), rimossa la `ProjectionLine` impropriamente collegata al forecast settimanale e sostituiti i pallini `BarSquares` con barre arrotondate a colori differenziati + breakdown genere.
+
+### Enhanced
+- **Estetica Premium & Animazioni (Tema Chiaro):** introdotta la tela `.autify-aurora-canvas` con gradienti radiali morbidi, card vetro-satinate con accenti cromatici superiori e ombre luminose in hover, sidebar glassmorphic, avatar con iniziali a gradiente in Dashboard e Utenza, pillole stato scale colorate (`POS`, `San Martín`, `SIS`), card risposta tattili nel Wizard Standard e selettore visuale a card per i provider IA in Impostazioni.
+
 ## [5.1.0] - 2026-12-08 (Autify-Evo — Premium UI/UX Polish)
 
 ### Enhanced

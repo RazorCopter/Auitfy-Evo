@@ -516,24 +516,27 @@ export function StandardWizardView({
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {currentItem.question.opzioni.map((opt, idx) => {
                     const selected = answers[currentItem.key] === opt.punteggio;
                     return (
-                      <button
+                      <motion.button
                         key={`${opt.punteggio}-${idx}`}
                         type="button"
+                        whileHover={{ y: -2, scale: 1.01 }}
+                        whileTap={{ scale: 0.985 }}
+                        transition={{ duration: 0.14 }}
                         onClick={() => selectOption(opt.punteggio)}
-                        className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all ${
+                        className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all ${
                           selected
-                            ? "border-primary bg-primary/10 shadow-xs ring-2 ring-primary/20"
-                            : "border-border bg-card hover:border-primary/40 hover:bg-secondary/50"
+                            ? "border-primary bg-gradient-to-br from-blue-50/90 to-indigo-50/70 shadow-sm shadow-blue-500/10 ring-2 ring-primary/25"
+                            : "border-border/80 bg-white/80 hover:border-primary/40 hover:bg-white hover:shadow-sm"
                         }`}
                       >
                         <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold transition-colors ${
                             selected
-                              ? "bg-primary text-white"
+                              ? "bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/30"
                               : "bg-secondary text-muted-foreground"
                           }`}
                         >
@@ -544,7 +547,7 @@ export function StandardWizardView({
                             {opt.testo_risposta}
                           </p>
                           {opt.descrizione && (
-                            <p className="mt-0.5 text-xs text-muted-foreground">
+                            <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
                               {opt.descrizione}
                             </p>
                           )}
@@ -552,7 +555,7 @@ export function StandardWizardView({
                         {selected && (
                           <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
                         )}
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>

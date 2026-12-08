@@ -5,13 +5,20 @@ export interface ExpiryPolicy {
 }
 
 export interface DashboardAlertItem {
-  id_paziente: string;
+  id_paziente?: string;
+  paziente_id?: string;
+  paziente_nome?: string;
+  paziente_cognome?: string;
   nome_completo?: string;
   nome?: string;
   cognome?: string;
   stato?: string;
+  stato_scala?: string;
+  scala_nome?: string;
   dettaglio?: string;
   scala?: string;
+  ultima_valutazione_data?: string | null;
+  giorni_da_ultima_valutazione?: number | null;
   scadenza?: string | null;
   giorni_rimanenti?: number | null;
   priorita?: number;
