@@ -7,11 +7,11 @@
 
 ## Stato Corrente & Prossimo Passo
 
-- **Wave completata:** `v5.2.0` — **Dashboard Bugfix & Premium Visual Elevation**
+- **Wave completata:** `v5.3.0` — **Executive UI, Background Manager & SIS/POS/San Martín Analysis Fix**
 - **Modello utilizzato:** **`Autify-Evo`**
 - **Stato:** `COMPLETATO`
-- **Ultimo aggiornamento:** `2026-12-08 22:50 CET`
-- **Prossima azione esatta:** Nessuna — `v5.2.0` verificato (`typecheck` / `lint` / `build` / Regola 1) e pronto per deploy su `autify-admin`.
+- **Ultimo aggiornamento:** `2026-12-08 23:15 CET`
+- **Prossima azione esatta:** Nessuna — `v5.3.0` verificato (pytest C3 + `typecheck` / `lint` / `build` / Regola 1) e pronto su GitHub per il redeploy di entrambi i container (`autify-api` e `autify-admin`).
 
 ---
 

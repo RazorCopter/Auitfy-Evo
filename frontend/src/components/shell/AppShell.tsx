@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
   FileEdit,
@@ -14,11 +14,20 @@ import {
   Menu,
   ShieldCheck,
   Eye,
+  PlusCircle,
+  ImageIcon,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { AINotification, AuthSession } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { AUTIFY_SPRING } from "@/lib/motion/presets";
+import {
+  DEFAULT_BACKGROUND_SETTINGS,
+  loadBackgroundSettings,
+  resolveBackgroundImageUrl,
+  subscribeBackgroundSettings,
+  type BackgroundSettings,
+} from "@/lib/theme/background";
 import { ConnectionStatusIndicator } from "@/components/shell/ConnectionStatusIndicator";
 import { NotificationBell } from "@/components/shell/NotificationBell";
 import { AboutTermsDialog } from "@/components/shell/AboutTermsDialog";
@@ -109,6 +118,8 @@ interface AppShellProps {
   session: AuthSession;
   activeTab: AppTabId;
   onTabChange: (tab: AppTabId) => void;
+  onQuickCompile?: () => void;
+  onOpenBackgroundSettings?: () => void;
   onLogout: () => void;
   notifications: AINotification[];
   unreadNotifications: number;
@@ -121,6 +132,8 @@ export function AppShell({
   session,
   activeTab,
   onTabChange,
+  onQuickCompile,
+  onOpenBackgroundSettings,
   onLogout,
   notifications,
   unreadNotifications,
@@ -131,7 +144,17 @@ export function AppShell({
   const [expanded, setExpanded] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [bgSettings, setBgSettings] = useState<BackgroundSettings>(
+    DEFAULT_BACKGROUND_SETTINGS
+  );
   const prefersReduced = useReducedMotion();
+
+  useEffect(() => {
+    setBgSettings(loadBackgroundSettings());
+    return subscribeBackgroundSettings(setBgSettings);
+  }, []);
+
+  const bgImageUrl = resolveBackgroundImageUrl(bgSettings);
 
   const currentNav =
     NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
@@ -161,12 +184,31 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen w-full autify-aurora-canvas text-foreground">
-      {/* Desktop Sidebar */}
+    <div className="relative flex min-h-screen w-full autify-aurora-canvas text-foreground">
+      {/* Configurable Executive Background Layer */}
+      {bgImageUrl && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+        >
+          <div
+            className="h-full w-full bg-cover bg-center transition-all duration-300"
+            style={{
+              backgroundImage: `url("${bgImageUrl}")`,
+              opacity: bgSettings.opacity,
+              filter: bgSettings.blur > 0 ? `blur(${bgSettings.blur}px)` : undefined,
+              transform: bgSettings.blur > 0 ? "scale(1.03)" : undefined,
+            }}
+          />
+          <div className="absolute inset-0 bg-white/15" />
+        </div>
+      )}
+
+      {/* Desktop Floating Glass Sidebar */}
       <motion.aside
         animate={{ width: expanded ? 228 : 78 }}
         transition={prefersReduced ? { duration: 0.1 } : AUTIFY_SPRING}
-        className="hidden md:flex shrink-0 flex-col border-r border-border/80 bg-white/85 backdrop-blur-xl shadow-[4px_0_24px_-12px_rgba(17,26,46,0.08)] z-20"
+        className="relative hidden md:flex md:my-3 md:ml-3 md:h-[calc(100vh-1.5rem)] md:sticky md:top-3 shrink-0 flex-col rounded-[24px] border border-white/85 bg-white/82 backdrop-blur-xl shadow-[0_12px_36px_-12px_rgba(17,26,46,0.12)] z-20 overflow-hidden"
       >
         <div className="flex items-center justify-center px-3 pt-5 pb-4">
           <img
@@ -364,18 +406,50 @@ export function AppShell({
           />
         </header>
 
-        {/* Desktop Floating Top Utility Bar */}
-        <div className="hidden md:flex items-center justify-end gap-3 px-6 pt-4 pb-0 z-10">
-          <NotificationBell
-            notifications={notifications}
-            unreadCount={unreadNotifications}
-            onRefresh={onRefreshNotifications}
-            onSelectPatient={onSelectNotificationPatient}
-          />
+        {/* Desktop Unified Glass Topbar */}
+        <div className="hidden md:block px-4 sm:px-6 lg:px-8 pt-3 z-20">
+          <div className="mx-auto max-w-[1640px] flex items-center justify-between gap-4 rounded-2xl border border-white/85 bg-white/72 backdrop-blur-xl px-4 py-2 shadow-[0_6px_24px_-10px_rgba(17,26,46,0.08)]">
+            <div className="flex items-center gap-2.5 text-xs font-bold text-muted-foreground">
+              <span className="inline-block h-2 w-2 rounded-full bg-primary" />
+              <span className="uppercase tracking-wider">Autify-Evo</span>
+              <span>/</span>
+              <span className="text-foreground">{currentNav.label}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {onQuickCompile && activeTab !== "compile" && (
+                <Button
+                  size="sm"
+                  onClick={onQuickCompile}
+                  className="h-8 gap-1.5 rounded-xl text-xs font-bold shadow-xs"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  Nuova Valutazione
+                </Button>
+              )}
+              {onOpenBackgroundSettings && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onOpenBackgroundSettings}
+                  title="Cambia sfondo interfaccia"
+                  aria-label="Cambia sfondo interfaccia"
+                  className="h-8 w-8 rounded-xl text-muted-foreground hover:bg-white hover:text-foreground"
+                >
+                  <ImageIcon className="h-4 w-4" />
+                </Button>
+              )}
+              <NotificationBell
+                notifications={notifications}
+                unreadCount={unreadNotifications}
+                onRefresh={onRefreshNotifications}
+                onSelectPatient={onSelectNotificationPatient}
+              />
+            </div>
+          </div>
         </div>
 
         {/* Main Scrollable Content */}
-        <main className="relative flex-1 overflow-y-auto pb-20 md:pb-6">
+        <main className="relative z-10 flex-1 overflow-y-auto pb-20 md:pb-6">
           {children}
         </main>
 

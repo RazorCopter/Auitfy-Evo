@@ -50,6 +50,37 @@ def test_c3_01_import_sis_structure(sis_scale_data):
         q, tridim = questions[f"A{i}"]
         assert tridim is True
 
+    hydrated_like = {
+        **sis_scale_data,
+        "tipo_scala": "sis",
+        "sezioni": [
+            {
+                "codice": s["codice"],
+                "domande": [{"id_domanda": q["id"], "codice": q["id"], "testo_domanda": q["testo"]} for q in s["domande"]],
+            }
+            for s in sis_scale_data["sottoscale"]
+        ] + [
+            {
+                "codice": "SEZ2",
+                "domande": [{"id_domanda": q["id"], "codice": q["id"], "testo_domanda": q["testo"]} for q in sis_scale_data["sezione_2_protezione_tutela"]["item"]],
+            },
+            {
+                "codice": "SEZ3M",
+                "domande": [{"id_domanda": q["id"], "codice": q["id"], "testo_domanda": q["testo"]} for q in sis_scale_data["sezione_3_medica"]["item"]],
+            },
+            {
+                "codice": "SEZ3C",
+                "domande": [{"id_domanda": q["id"], "codice": q["id"], "testo_domanda": q["testo"]} for q in sis_scale_data["sezione_3_comportamentale"]["item"]],
+            },
+        ],
+    }
+    imp_aliases, imp_questions = question_contract(hydrated_like)
+    assert len(imp_questions) == 86
+    assert "C1" in imp_questions
+    assert "BC1" in imp_questions
+    assert imp_aliases["C1"] == "C1"
+    assert imp_aliases["BC1"] == "BC1"
+
 
 def test_c3_02_invalid_scale_structures():
     """C3-02: Non-dict scale, empty questions, or ambiguous aliases rejected with ValueError/422."""

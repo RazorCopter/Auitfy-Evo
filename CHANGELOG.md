@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.3.0] - 2026-12-08 (Autify-Evo — Executive Architectural UI, Custom Background & SIS/POS/San Martín Fix)
+
+### Fixed
+- **Backend SIS (`evaluation_contract.py`):** risolto il conflitto identificativi `SEZ3C` (`C1..C13` vs dominio `C` `C1..C9`) anche quando il documento scala contiene `sezioni` idratate dal DB o importate via `_import_sis_scale`; tutte le valutazioni SIS complete (`86` item) ora superano la validazione e calcolano correttamente domini, Indice SIS, classificazione d'intensità e priorità Sez. 2/3.
+- **Dettaglio Valutazioni (`EvaluationDetailView.tsx` & `MultidimensionalView.tsx`):**
+  - Risolto il bug **POS a `0`** leggendo `punteggio_diretto` (normalizzato sul massimo teorico per il grafico Radar);
+  - Risolto il Radar **San Martín** minuscolo (normalizzazione `1–20 → 0–100`) e il toggle *Mostra Percentili* leggendo `percentile_dominio`;
+  - Sostituiti i pallini `BarSquares` debordanti in *Punteggi per Dominio* con barre arrotondate a colori differenziati + **Tabella Riepilogativa Domini**;
+  - Aggiunto banner diagnostico esplicito su `validation_status === "invalid_or_incomplete"` e formattazione leggibile delle risposte con testo domanda da snapshot e chip strutturati `F · D · T` / `Assente · Parziale · Estensivo` al posto del JSON grezzo.
+- **Dashboard (`DashboardView.tsx`):** risolto l'asse Y con tick duplicati (`0, 0, 0, 1, 1, 1`) e localizzati in italiano i mesi sull'asse X di *Andamento Valutazioni*.
+
+### Added & Enhanced
+- **Sfondo Architectural Glass & Sezione *Aspetto & Sfondo*:** aggiunto il nuovo sfondo istituzionale predefinito (`bg_architectural_light.jpg`, `16:9` minimal), preset (*Architectural Glass*, *Seta Astratta*, *Minimal Clean*), upload immagine personalizzata in **Impostazioni** (risoluzione consigliata `1920 × 1080` / `2560 × 1440 px`, max `2 MB`, WebP/JPEG/PNG) con controlli in tempo reale di opacità e sfocatura.
+- **Executive Frosted Glass & Floating Dock:** layout esteso (`max-w-[1640px]`), sidebar flottante staccata dai bordi, topbar vetro satinato integrata con scorciatoia rapida *Nuova Valutazione* e *Cambia Sfondo*.
+
 ## [5.2.0] - 2026-12-08 (Autify-Evo — Dashboard Bugfix & Premium Visual Elevation)
 
 ### Fixed

@@ -40,6 +40,9 @@ export default function HomePage() {
   const [patientSemanticFilter, setPatientSemanticFilter] =
     useState<SemanticPatientFilter | null>(null);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<string | undefined>(
+    undefined
+  );
   const [compileInitialPatient, setCompileInitialPatient] =
     useState<Patient | null>(null);
   const [compileInitialScaleId, setCompileInitialScaleId] = useState<
@@ -150,11 +153,23 @@ export default function HomePage() {
       activeTab={activeTab}
       onTabChange={(tab) => {
         setSelectedPatient(null);
+        setSettingsInitialTab(undefined);
         if (tab !== "compile") {
           setCompileInitialPatient(null);
           setCompileInitialScaleId(null);
         }
         setActiveTab(tab);
+      }}
+      onQuickCompile={() => {
+        setSelectedPatient(null);
+        setCompileInitialPatient(null);
+        setCompileInitialScaleId(null);
+        setActiveTab("compile");
+      }}
+      onOpenBackgroundSettings={() => {
+        setSelectedPatient(null);
+        setSettingsInitialTab("appearance");
+        setActiveTab("settings");
       }}
       onLogout={handleLogout}
       notifications={notifications}
@@ -222,7 +237,9 @@ export default function HomePage() {
 
           {activeTab === "protocols" && <ProtocolsView isAdmin={isAdmin} />}
           {activeTab === "audit" && <AuditLogView />}
-          {activeTab === "settings" && <SettingsView isAdmin={isAdmin} />}
+          {activeTab === "settings" && (
+            <SettingsView isAdmin={isAdmin} initialTab={settingsInitialTab} />
+          )}
         </motion.div>
       </AnimatePresence>
     </AppShell>

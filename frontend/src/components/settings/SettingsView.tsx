@@ -16,6 +16,7 @@ import {
   Settings as SettingsIcon,
   Bot,
   Globe,
+  ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
@@ -28,6 +29,7 @@ import type {
   UserRole,
 } from "@/lib/types";
 import { LicenseView } from "@/components/license/LicenseView";
+import { BackgroundSettingsPanel } from "@/components/settings/BackgroundSettingsPanel";
 import HoldButton from "@/components/kokonutui/hold-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,11 +41,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface SettingsViewProps {
   isAdmin: boolean;
+  initialTab?: string;
 }
 
 const SCALE_KINDS = ["pos", "san_martin", "sis", "ogva", "sabs", "oso"] as const;
 
-export function SettingsView({ isAdmin }: SettingsViewProps) {
+export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
   // AI Settings
   const [ai, setAi] = useState<AISettingsResponse | null>(null);
   const [provider, setProvider] = useState<AIProvider>("gemini");
@@ -365,7 +368,7 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-4 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1640px] space-y-5 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex items-center gap-3.5">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/25">
           <SettingsIcon className="h-6 w-6" />
@@ -380,7 +383,7 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
         </div>
       </div>
 
-      <Tabs defaultValue={isAdmin ? "ai" : "license"} className="space-y-4">
+      <Tabs defaultValue={initialTab ?? (isAdmin ? "ai" : "license")} className="space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-card border border-border p-1 rounded-2xl">
           {isAdmin && (
             <TabsTrigger value="ai" className="gap-1.5 rounded-xl text-xs font-bold">
@@ -413,6 +416,10 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
           <TabsTrigger value="account" className="gap-1.5 rounded-xl text-xs font-bold">
             <KeyRound className="h-3.5 w-3.5" />
             Account &amp; Password
+          </TabsTrigger>
+          <TabsTrigger value="appearance" className="gap-1.5 rounded-xl text-xs font-bold">
+            <ImageIcon className="h-3.5 w-3.5" />
+            Aspetto &amp; Sfondo
           </TabsTrigger>
         </TabsList>
 
@@ -1053,6 +1060,10 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
               </Button>
             </form>
           </div>
+        </TabsContent>
+        {/* TAB ASPETTO & SFONDO */}
+        <TabsContent value="appearance">
+          <BackgroundSettingsPanel />
         </TabsContent>
       </Tabs>
     </div>

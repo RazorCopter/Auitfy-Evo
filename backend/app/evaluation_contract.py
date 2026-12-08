@@ -46,12 +46,30 @@ def question_contract(scale):
     for section in sections:
         section_code = section.get("codice_sezione") or section.get("codice", "")
         for q in section.get("domande", []):
-            ident = q.get("codice") or q.get("id_domanda") or q.get("id")
+            raw_ident = q.get("codice") or q.get("id_domanda") or q.get("id")
+            is_sez3c_c = (
+                sis
+                and section_code == "SEZ3C"
+                and isinstance(raw_ident, str)
+                and raw_ident.startswith("C")
+                and len(raw_ident) > 1
+                and raw_ident[1:].isdigit()
+            )
+            ident = f"BC{raw_ident[1:]}" if is_sez3c_c else raw_ident
             if not isinstance(ident, str) or not ident or ident in questions:
                 raise ValueError("Identificativi domanda assenti o duplicati nel protocollo")
             questions[ident] = (q, sis and section_code in (*"ABCDEF", "SEZ2"))
             for alias in (ident, q.get("id_domanda"), q.get("codice"), q.get("id")):
                 if alias:
+                    if (
+                        sis
+                        and section_code == "SEZ3C"
+                        and isinstance(alias, str)
+                        and alias.startswith("C")
+                        and len(alias) > 1
+                        and alias[1:].isdigit()
+                    ):
+                        continue
                     if alias in aliases and aliases[alias] != ident:
                         raise ValueError("Alias domanda ambiguo")
                     aliases[alias] = ident

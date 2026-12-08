@@ -286,6 +286,21 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
     ];
   }, [stats]);
 
+  const maxTrendY = useMemo(
+    () => Math.max(0, ...trendSeries.map((r) => r.valutazioni)),
+    [trendSeries]
+  );
+
+  const maxAgeY = useMemo(
+    () => Math.max(0, ...ageBarData.map((r) => r.utenti)),
+    [ageBarData]
+  );
+
+  const trendShortLabels = useMemo(
+    () => trendSeries.map((r) => r.label.split(" ")[0] ?? r.label),
+    [trendSeries]
+  );
+
   const activeRingCenter = useMemo(() => {
     if (coverageRings.length === 0) return { value: 0, label: "Copertura" };
     if (hoveredRing !== null && coverageRings[hoveredRing]) {
@@ -364,7 +379,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
       variants={staggerContainerVariants}
       initial="hidden"
       animate="visible"
-      className="mx-auto max-w-[1440px] space-y-6 px-4 py-4 sm:px-6 lg:px-8"
+      className="mx-auto max-w-[1640px] space-y-6 px-4 py-4 sm:px-6 lg:px-8"
     >
       {/* Header */}
       <motion.div
@@ -784,17 +799,27 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 className="h-[250px] w-full"
                 margin={{ top: 16, right: 16, bottom: 36, left: 36 }}
               >
-                <Grid horizontal strokeDasharray="3,4" strokeOpacity={0.65} />
+                <Grid
+                  horizontal
+                  numTicksRows={Math.min(4, Math.max(1, maxTrendY))}
+                  strokeDasharray="3,4"
+                  strokeOpacity={0.65}
+                />
                 <YAxis
-                  numTicks={4}
-                  formatValue={(v) => String(Math.round(v))}
+                  numTicks={Math.min(4, Math.max(1, maxTrendY))}
+                  formatValue={(v) =>
+                    Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : ""
+                  }
                 />
                 <Area
                   dataKey="valutazioni"
                   stroke="var(--chart-1)"
                   fillOpacity={0.26}
                 />
-                <XAxis />
+                <XAxis
+                  labels={trendShortLabels}
+                  numTicks={trendShortLabels.length}
+                />
                 <ChartTooltip />
               </AreaChart>
             ) : (
@@ -832,10 +857,17 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 className="h-[215px] w-full"
                 margin={{ top: 14, right: 12, bottom: 34, left: 32 }}
               >
-                <Grid horizontal strokeDasharray="3,4" strokeOpacity={0.65} />
+                <Grid
+                  horizontal
+                  numTicksRows={Math.min(4, Math.max(1, maxAgeY))}
+                  strokeDasharray="3,4"
+                  strokeOpacity={0.65}
+                />
                 <YAxis
-                  numTicks={4}
-                  formatValue={(v) => String(Math.round(v))}
+                  numTicks={Math.min(4, Math.max(1, maxAgeY))}
+                  formatValue={(v) =>
+                    Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : ""
+                  }
                 />
                 <Bar
                   dataKey="utenti"

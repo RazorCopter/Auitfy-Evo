@@ -183,28 +183,29 @@
 }
 
 .autify-surface-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.9) 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(226, 232, 244, 0.9);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.72) 100%);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: 20px;
   box-shadow:
     0 1px 2px rgba(17, 26, 46, 0.04),
-    0 12px 28px -8px rgba(17, 26, 46, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    0 12px 32px -10px rgba(17, 26, 46, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .autify-surface-card-hover {
-  transition: box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
+  transition: box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, background 220ms ease;
 }
 
 .autify-surface-card-hover:hover {
   transform: translateY(-2px);
-  border-color: rgba(59, 99, 246, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.84) 100%);
+  border-color: rgba(59, 99, 246, 0.3);
   box-shadow:
-    0 4px 10px rgba(17, 26, 46, 0.06),
-    0 18px 34px -8px rgba(59, 99, 246, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 4px 12px rgba(17, 26, 46, 0.06),
+    0 18px 36px -8px rgba(59, 99, 246, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
 .dark {

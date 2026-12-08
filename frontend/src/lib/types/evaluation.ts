@@ -56,13 +56,16 @@ export interface EvaluationUpdateRequest {
 export interface PsychometricDomainResult {
   codice: string;
   etichetta: string;
-  punteggio_grezzo: number;
+  punteggio_grezzo?: number | null;
+  punteggio_diretto?: number | null;
   punteggio_standard?: number | null;
   percentile?: number | null;
+  percentile_dominio?: number | null;
   punteggio_massimo?: number | null;
   percentuale?: number | null;
   num_domande?: number;
   livello?: string | null;
+  fascia?: string | null;
 }
 
 export interface SISSezione3Detail {

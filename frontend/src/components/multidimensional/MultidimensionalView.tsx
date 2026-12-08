@@ -308,10 +308,18 @@ export function MultidimensionalView({
     }));
     const currentValues: Record<string, number> = {};
     for (const d of latestAn.domini) {
-      currentValues[d.codice] = Math.min(
-        100,
-        Math.max(0, Number(d.percentuale ?? d.punteggio_standard ?? d.punteggio_grezzo))
-      );
+      const direct = Number(d.punteggio_diretto ?? d.punteggio_grezzo ?? 0);
+      const std =
+        d.punteggio_standard != null ? Number(d.punteggio_standard) : null;
+      const pct =
+        d.percentuale != null
+          ? Number(d.percentuale)
+          : d.percentile_dominio != null
+            ? Number(d.percentile_dominio)
+            : std != null
+              ? Math.round((std / 20) * 100)
+              : Math.min(100, Math.round((direct / Math.max(1, (d.num_domande ?? 6) * 3)) * 100));
+      currentValues[d.codice] = Math.min(100, Math.max(0, pct));
     }
     const series = [
       {
@@ -366,7 +374,7 @@ export function MultidimensionalView({
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-4 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1640px] space-y-6 px-4 py-4 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="autify-surface-card flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
