@@ -23,10 +23,10 @@ import { RadarAxis } from "@/components/charts/radar-axis";
 import { RadarLabels } from "@/components/charts/radar-labels";
 import { RadarArea } from "@/components/charts/radar-area";
 import { BarChart } from "@/components/charts/bar-chart";
-import { Bar } from "@/components/charts/bar";
+import { BarColumnTrack, BarSquares } from "@/components/charts/bar-squares";
 import { BarXAxis } from "@/components/charts/bar-x-axis";
+import { PatternPreset } from "@/components/charts/pattern-preset";
 import { Gauge } from "@/components/charts/gauge";
-import { Grid } from "@/components/charts/grid";
 import { ChartTooltip } from "@/components/charts/tooltip";
 import HoldButton from "@/components/kokonutui/hold-button";
 import { Button } from "@/components/ui/button";
@@ -336,7 +336,7 @@ export function EvaluationDetailView({
               )}
             </div>
             {(analysis.indice_qv != null || analysis.indice_sis != null) && (
-              <div className="mt-4 w-full max-w-[220px]">
+              <div className="mt-4 w-full max-w-[230px]">
                 <Gauge
                   value={Math.min(
                     100,
@@ -351,7 +351,15 @@ export function EvaluationDetailView({
                   )}
                   centerValue={Number(analysis.indice_sis ?? analysis.indice_qv ?? 0)}
                   defaultLabel={analysis.indice_sis != null ? "Indice SIS" : "Indice QdV"}
-                  height={130}
+                  ruler
+                  progressRing
+                  centerDisc
+                  zones={[
+                    { from: 0, to: 35, color: "var(--chart-3)" },
+                    { from: 35, to: 70, color: "var(--chart-2)" },
+                    { from: 70, to: 100, color: "var(--chart-5)" },
+                  ]}
+                  height={145}
                 />
               </div>
             )}
@@ -364,11 +372,35 @@ export function EvaluationDetailView({
               </h2>
               <div className="h-[260px] w-full">
                 {barData.length > 0 && (
-                  <BarChart data={barData} xDataKey="name" aspectRatio="16 / 9">
-                    <Grid horizontal />
-                    <Bar dataKey="punteggio" fill="var(--chart-1)" />
+                  <BarChart
+                    data={barData}
+                    xDataKey="name"
+                    aspectRatio="16 / 9"
+                    squareSnap={{ squareGap: 3 }}
+                  >
+                    <PatternPreset
+                      id="autify-domain-track"
+                      preset="diagonal-up"
+                      color="var(--chart-grid)"
+                    />
+                    <BarColumnTrack
+                      fill="url(#autify-domain-track)"
+                      opacity={0.5}
+                      squareGap={3}
+                      squareRadius={0.5}
+                    />
+                    <BarSquares
+                      dataKey="punteggio"
+                      fill="var(--chart-1)"
+                      squareGap={3}
+                      squareRadius={0.5}
+                    />
                     <BarXAxis />
-                    <ChartTooltip />
+                    <ChartTooltip
+                      showCrosshair={false}
+                      dotVariant="ring"
+                      dotRadiusFraction={0.5}
+                    />
                   </BarChart>
                 )}
               </div>

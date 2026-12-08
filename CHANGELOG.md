@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.1.0] - 2026-12-08 (Autify-Evo — Premium UI/UX Polish)
+
+### Enhanced
+- **Bklit UI Design Recipes (`bklit-ui-design`):**
+  - KPI Card interattive con `useSparklineHover` + `@number-flow/react` (`NumberFlow`) per animare fluidamente i valori mensili al passaggio sulla sparkline;
+  - `RingChart` sincronizzato con `<Legend>` e `<LegendProgress>` sulla Copertura Documentale;
+  - `<Background />` diagonale sfumato sui 4 bordi nell'`AreaChart` della Dashboard (Recipe #1) con `ProjectionLine` forecast;
+  - **Squircle Ring Bars** (`BarSquares squareRadius={0.5}` + `BarColumnTrack` tratteggiato + `ChartTooltip dotVariant="ring"`, Recipe #3) per Socio-Demografico e Punteggi per Dominio;
+  - `<Gauge ruler progressRing centerDisc zones />` per gli indici QdV e SIS.
+- **Kokonut UI & Motion:** integrati `AILoadingState` e `AIToolApproval` nel Workspace IA (C5) e transizioni fluide `AnimatePresence` al cambio sezione nella Shell (rispettando `prefers-reduced-motion`).
+
 ## [5.0.1] - 2026-12-08 (Autify-Evo — Consolidamento Contratti & Parità)
 
 ### Fixed & Improved

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   BookOpenCheck,
-  CheckCircle2,
   Download,
   ExternalLink,
   GitCompare,
@@ -31,6 +30,8 @@ import { RadarAxis } from "@/components/charts/radar-axis";
 import { RadarLabels } from "@/components/charts/radar-labels";
 import { RadarArea } from "@/components/charts/radar-area";
 import HoldButton from "@/components/kokonutui/hold-button";
+import AILoadingState, { type AgentStep } from "@/components/kokonutui/ai-loading";
+import AIToolApproval from "@/components/kokonutui/ai-tool-approval";
 import { EvaluationDetailView } from "@/components/evaluation-detail/EvaluationDetailView";
 import { DocumentReaderView } from "@/components/reader/DocumentReaderView";
 import { Button } from "@/components/ui/button";
@@ -487,17 +488,28 @@ export function MultidimensionalView({
               </div>
 
               {analyzing ? (
-                <div className="flex flex-col items-center justify-center py-8 text-center space-y-4">
+                <div className="flex flex-col items-center justify-center py-4 space-y-4">
                   <motion.img
                     src="/images/avatar_bradipo_hd.png"
                     alt="Elaborazione IA"
                     animate={{ scale: [1, 1.04, 1] }}
                     transition={{ repeat: Infinity, duration: 2.2 }}
-                    className="h-28 w-28 rounded-full object-cover shadow-md border border-border"
+                    className="h-24 w-24 rounded-full object-cover shadow-md border border-border"
                   />
-                  <p className="text-xs font-bold text-primary">
-                    {LOADING_MESSAGES[loadingMsgIdx]}
-                  </p>
+                  <AILoadingState
+                    collapseWhenDone={false}
+                    steps={LOADING_MESSAGES.map<AgentStep>((label, idx) => ({
+                      id: `ai-step-${idx}`,
+                      label,
+                      status:
+                        idx < loadingMsgIdx
+                          ? "done"
+                          : idx === loadingMsgIdx
+                            ? "running"
+                            : "pending",
+                    }))}
+                    className="w-full"
+                  />
                 </div>
               ) : (
                 <>
@@ -745,14 +757,32 @@ export function MultidimensionalView({
                             </Button>
                           )}
                           {isAdmin && isDraft && (
-                            <Button
-                              size="sm"
-                              onClick={() => handleApproveReport(rep)}
-                              className="gap-1 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              Approva
-                            </Button>
+                            <div className="w-full pt-2">
+                              <AIToolApproval
+                                calls={[
+                                  {
+                                    id: rep.id,
+                                    tool: "approve_report",
+                                    title: "Approva Relazione Educativa",
+                                    input: {
+                                      id_relazione: rep.id,
+                                      hash_verifica: (
+                                        rep.report_hash ?? "non_disponibile"
+                                      ).slice(0, 16),
+                                      fonti: rep.evaluations_used.length,
+                                    },
+                                    reason:
+                                      "Conferma la revisione educativa per consolidare il documento ufficiale PDF.",
+                                    state: "approval-requested",
+                                  },
+                                ]}
+                                onRespond={(_callId, approved) => {
+                                  if (approved) {
+                                    handleApproveReport(rep);
+                                  }
+                                }}
+                              />
+                            </div>
                           )}
                           {isAdmin && (
                             <HoldButton

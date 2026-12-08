@@ -20,6 +20,8 @@ import { MultidimensionalView } from "@/components/multidimensional/Multidimensi
 import { ProtocolsView } from "@/components/protocols/ProtocolsView";
 import { AuditLogView } from "@/components/audit/AuditLogView";
 import { SettingsView } from "@/components/settings/SettingsView";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AUTIFY_FAST_EASE } from "@/lib/motion/presets";
 import { Loader2 } from "lucide-react";
 
 export default function HomePage() {
@@ -46,6 +48,7 @@ export default function HomePage() {
 
   const [notifications, setNotifications] = useState<AINotification[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const prefersReduced = useReducedMotion();
 
   const checkLicense = useCallback(async () => {
     try {
@@ -164,54 +167,64 @@ export default function HomePage() {
         setActiveTab("users");
       }}
     >
-      {activeTab === "dashboard" && (
-        <DashboardView
-          onNavigateToUsers={(opts) => {
-            setSelectedPatient(null);
-            setPatientSearchFilter(opts?.search ?? null);
-            setPatientSemanticFilter(opts?.filter ?? null);
-            setActiveTab("users");
-          }}
-        />
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={`${activeTab}-${selectedPatient?.id ?? "root"}`}
+          initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+          transition={AUTIFY_FAST_EASE}
+        >
+          {activeTab === "dashboard" && (
+            <DashboardView
+              onNavigateToUsers={(opts) => {
+                setSelectedPatient(null);
+                setPatientSearchFilter(opts?.search ?? null);
+                setPatientSemanticFilter(opts?.filter ?? null);
+                setActiveTab("users");
+              }}
+            />
+          )}
 
-      {activeTab === "compile" && (
-        <CompileView
-          defaultOperator={session.username}
-          initialPatient={compileInitialPatient}
-          initialScaleId={compileInitialScaleId}
-          onCompleted={() => {
-            setCompileInitialPatient(null);
-            setCompileInitialScaleId(null);
-            setActiveTab("users");
-          }}
-        />
-      )}
+          {activeTab === "compile" && (
+            <CompileView
+              defaultOperator={session.username}
+              initialPatient={compileInitialPatient}
+              initialScaleId={compileInitialScaleId}
+              onCompleted={() => {
+                setCompileInitialPatient(null);
+                setCompileInitialScaleId(null);
+                setActiveTab("users");
+              }}
+            />
+          )}
 
-      {activeTab === "users" &&
-        (selectedPatient ? (
-          <MultidimensionalView
-            patient={selectedPatient}
-            isAdmin={isAdmin}
-            onBack={() => setSelectedPatient(null)}
-          />
-        ) : (
-          <UsersView
-            isAdmin={isAdmin}
-            initialSearch={patientSearchFilter}
-            initialSemanticFilter={patientSemanticFilter}
-            onOpenMultidimensional={(pat) => setSelectedPatient(pat)}
-            onStartEvaluation={(pat, scaleId) => {
-              setCompileInitialPatient(pat);
-              setCompileInitialScaleId(scaleId ?? null);
-              setActiveTab("compile");
-            }}
-          />
-        ))}
+          {activeTab === "users" &&
+            (selectedPatient ? (
+              <MultidimensionalView
+                patient={selectedPatient}
+                isAdmin={isAdmin}
+                onBack={() => setSelectedPatient(null)}
+              />
+            ) : (
+              <UsersView
+                isAdmin={isAdmin}
+                initialSearch={patientSearchFilter}
+                initialSemanticFilter={patientSemanticFilter}
+                onOpenMultidimensional={(pat) => setSelectedPatient(pat)}
+                onStartEvaluation={(pat, scaleId) => {
+                  setCompileInitialPatient(pat);
+                  setCompileInitialScaleId(scaleId ?? null);
+                  setActiveTab("compile");
+                }}
+              />
+            ))}
 
-      {activeTab === "protocols" && <ProtocolsView isAdmin={isAdmin} />}
-      {activeTab === "audit" && <AuditLogView />}
-      {activeTab === "settings" && <SettingsView isAdmin={isAdmin} />}
+          {activeTab === "protocols" && <ProtocolsView isAdmin={isAdmin} />}
+          {activeTab === "audit" && <AuditLogView />}
+          {activeTab === "settings" && <SettingsView isAdmin={isAdmin} />}
+        </motion.div>
+      </AnimatePresence>
     </AppShell>
   );
 }

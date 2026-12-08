@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import NumberFlow from "@number-flow/react";
 import {
   Users,
   ClipboardCheck,
@@ -13,22 +14,45 @@ import {
 import { motion } from "motion/react";
 import { autifyApi, ApiError } from "@/lib/api";
 import type { DashboardStats, SemanticPatientFilter } from "@/lib/types";
-import { staggerContainerVariants, fadeSlideUpVariants } from "@/lib/motion/presets";
-import { AreaSparkline, LineSparkline } from "@/components/charts/sparkline";
+import {
+  staggerContainerVariants,
+  fadeSlideUpVariants,
+} from "@/lib/motion/presets";
+import {
+  AreaSparkline,
+  LineSparkline,
+  useSparklineHover,
+} from "@/components/charts/sparkline";
 import { RingChart } from "@/components/charts/ring-chart";
 import { Ring } from "@/components/charts/ring";
 import { RingCenter } from "@/components/charts/ring-center";
+import {
+  Legend,
+  LegendItem,
+  LegendLabel,
+  LegendMarker,
+  LegendProgress,
+  LegendValue,
+} from "@/components/charts/legend";
 import { AreaChart } from "@/components/charts/area-chart";
 import { Area } from "@/components/charts/area";
+import { Background } from "@/components/charts/background";
 import { ProjectionLine } from "@/components/charts/projection-line";
-import { Grid } from "@/components/charts/grid";
 import { XAxis } from "@/components/charts/x-axis";
 import { ChartTooltip } from "@/components/charts/tooltip";
 import { BarChart } from "@/components/charts/bar-chart";
-import { Bar } from "@/components/charts/bar";
+import { BarColumnTrack, BarSquares } from "@/components/charts/bar-squares";
 import { BarXAxis } from "@/components/charts/bar-x-axis";
+import { PatternPreset } from "@/components/charts/pattern-preset";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+
+interface TrendRow {
+  date: Date;
+  label: string;
+  valutazioni: number;
+  [key: string]: unknown;
+}
 
 interface DashboardViewProps {
   onNavigateToUsers: (options?: {
@@ -42,6 +66,9 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [hoveredRing, setHoveredRing] = useState<number | null>(null);
+
+  const sparkHover = useSparklineHover<TrendRow>();
 
   const loadStats = useCallback(async () => {
     setLoading(true);
@@ -80,7 +107,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
     );
   }, [stats]);
 
-  const trendSeries = useMemo(() => {
+  const trendSeries = useMemo<TrendRow[]>(() => {
     const raw = stats?.trend_somministrazioni ?? [];
     if (raw.length === 0) return [];
     return raw.map((item, idx) => {
@@ -194,6 +221,8 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
     );
   }
 
+  const activeSparkDatum = sparkHover.datum;
+
   return (
     <motion.div
       variants={staggerContainerVariants}
@@ -231,7 +260,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
         </div>
       </div>
 
-      {/* 3 KPI Cards con Bklit Sparkline */}
+      {/* 3 KPI Cards con Bklit Sparkline Interattive + NumberFlow */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <motion.div
           variants={fadeSlideUpVariants}
@@ -242,9 +271,13 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
               <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Utenze Attive
               </p>
-              <p className="mt-2 text-3xl font-extrabold text-foreground">
-                {stats ? stats.totale_utenze_attive : "—"}
-              </p>
+              <div className="mt-2 text-3xl font-extrabold text-foreground tabular-nums">
+                {stats ? (
+                  <NumberFlow value={stats.totale_utenze_attive} />
+                ) : (
+                  "—"
+                )}
+              </div>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 su {stats?.totale_utenze ?? 0} totali in archivio
               </p>
@@ -257,8 +290,10 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
             <AreaSparkline
               data={trendSeries}
               dataKey="valutazioni"
-              height={36}
+              height={40}
               color="var(--chart-1)"
+              fill="gradient"
+              {...sparkHover.sparklineProps}
             />
           )}
         </motion.div>
@@ -270,13 +305,27 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Valutazioni Attive
+                {activeSparkDatum
+                  ? `Valutazioni · ${activeSparkDatum.label}`
+                  : "Valutazioni Attive"}
               </p>
-              <p className="mt-2 text-3xl font-extrabold text-foreground">
-                {stats ? stats.totale_valutazioni_eseguite : "—"}
-              </p>
+              <div className="mt-2 text-3xl font-extrabold text-foreground tabular-nums">
+                {stats ? (
+                  <NumberFlow
+                    value={
+                      activeSparkDatum
+                        ? activeSparkDatum.valutazioni
+                        : stats.totale_valutazioni_eseguite
+                    }
+                  />
+                ) : (
+                  "—"
+                )}
+              </div>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                {stats?.utenze_coperte ?? 0} utenze coperte
+                {activeSparkDatum
+                  ? "Valore del mese puntato"
+                  : `${stats?.utenze_coperte ?? 0} utenze coperte`}
               </p>
             </div>
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
@@ -287,8 +336,10 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
             <LineSparkline
               data={trendSeries}
               dataKey="valutazioni"
-              height={36}
+              height={40}
               color="var(--chart-3)"
+              endDot
+              {...sparkHover.sparklineProps}
             />
           )}
         </motion.div>
@@ -302,9 +353,9 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
               <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Scale Mancanti
               </p>
-              <p className="mt-2 text-3xl font-extrabold text-foreground">
-                {stats ? missingScalesCount : "—"}
-              </p>
+              <div className="mt-2 text-3xl font-extrabold text-foreground tabular-nums">
+                {stats ? <NumberFlow value={missingScalesCount} /> : "—"}
+              </div>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {stats?.utenze_da_completare ?? 0} utenze da completare
               </p>
@@ -315,26 +366,27 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
           </div>
           <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border">
             <span>POS: {stats?.copertura_scale.pos_mancanti ?? 0}</span>
-            <span>San Martín: {stats?.copertura_scale.san_martin_mancanti ?? 0}</span>
+            <span>
+              San Martín: {stats?.copertura_scale.san_martin_mancanti ?? 0}
+            </span>
             <span>SIS: {stats?.copertura_scale.sis_mancanti ?? 0}</span>
           </div>
         </motion.div>
       </div>
 
       {/* Compliance Strip interattiva */}
-      <motion.div
-        variants={fadeSlideUpVariants}
-        className="autify-surface-card p-4"
-      >
+      <motion.div variants={fadeSlideUpVariants} className="autify-surface-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
             Stato Conformità Documentale
           </span>
           <div className="flex flex-wrap gap-2">
             {complianceItems.map((item) => (
-              <button
+              <motion.button
                 key={item.filter}
                 type="button"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={() => onNavigateToUsers({ filter: item.filter })}
                 className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${item.tone}`}
               >
@@ -342,62 +394,65 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px]">
                   {item.count}
                 </span>
-              </button>
+              </motion.button>
             ))}
           </div>
         </div>
       </motion.div>
 
-      {/* Copertura Documentale (RingChart) + Centro Priorità Operative */}
+      {/* Copertura Documentale (RingChart + Linked Legend) + Centro Priorità Operative */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <motion.div
           variants={fadeSlideUpVariants}
-          className="autify-surface-card p-6 xl:col-span-5 flex flex-col justify-between"
+          className="autify-surface-card p-6 xl:col-span-5 flex flex-col justify-between gap-4"
         >
           <div>
             <h2 className="text-base font-extrabold text-foreground">
               Copertura Documentale
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Percentuale su coppie utente attivo / scala richiesta
+              Hover sincronizzato tra anelli e legenda
             </p>
           </div>
-          <div className="my-4 flex items-center justify-center">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
             {coverageRings.length > 0 ? (
-              <RingChart data={coverageRings} size={220} strokeWidth={14}>
-                {coverageRings.map((_, index) => (
-                  <Ring key={index} index={index} />
-                ))}
-                <RingCenter
-                  defaultLabel="Copertura"
-                  suffix="%"
-                />
-              </RingChart>
+              <>
+                <RingChart
+                  data={coverageRings}
+                  size={200}
+                  strokeWidth={14}
+                  hoveredIndex={hoveredRing}
+                  onHoverChange={setHoveredRing}
+                >
+                  {coverageRings.map((_, index) => (
+                    <Ring key={index} index={index} />
+                  ))}
+                  <RingCenter defaultLabel="Copertura" suffix="%" />
+                </RingChart>
+
+                <Legend
+                  items={coverageRings}
+                  hoveredIndex={hoveredRing}
+                  onHoverChange={setHoveredRing}
+                  className="flex-1 min-w-[160px]"
+                >
+                  <LegendItem className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <LegendMarker />
+                        <LegendLabel />
+                      </div>
+                      <LegendValue formatValue={(v) => `${v}%`} />
+                    </div>
+                    <LegendProgress />
+                  </LegendItem>
+                </Legend>
+              </>
             ) : (
-              <div className="h-[220px] flex items-center justify-center text-xs text-muted-foreground">
+              <div className="h-[200px] flex items-center justify-center text-xs text-muted-foreground">
                 Caricamento grafico...
               </div>
             )}
-          </div>
-          <div className="grid grid-cols-3 gap-2 border-t border-border pt-3 text-center text-xs">
-            <div>
-              <span className="block font-bold text-blue-600">
-                {stats?.copertura_scale.coperti_percentuale ?? 0}%
-              </span>
-              <span className="text-muted-foreground">Globale</span>
-            </div>
-            <div>
-              <span className="block font-bold text-emerald-600">
-                {stats?.copertura_scale.pos_attivi ?? 0}
-              </span>
-              <span className="text-muted-foreground">POS</span>
-            </div>
-            <div>
-              <span className="block font-bold text-violet-600">
-                {stats?.copertura_scale.san_martin_attivi ?? 0}
-              </span>
-              <span className="text-muted-foreground">San Martín</span>
-            </div>
           </div>
         </motion.div>
 
@@ -425,7 +480,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
             </Button>
           </div>
 
-          <div className="max-h-[290px] overflow-y-auto divide-y divide-border pr-1">
+          <div className="max-h-[270px] overflow-y-auto divide-y divide-border pr-1">
             {!stats?.ultimi_alert?.length ? (
               <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
                 <CheckCircle2 className="h-8 w-8 text-emerald-500 mb-2" />
@@ -473,7 +528,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
         </motion.div>
       </div>
 
-      {/* Andamento Valutazioni (AreaChart) + Profilo Socio-Demografico (BarChart) */}
+      {/* Andamento Valutazioni (Recipe #1: Faded Diagonal Background + ProjectionLine) + Socio-Demografico (Recipe #3: Squircle Ring Bars) */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <motion.div
           variants={fadeSlideUpVariants}
@@ -483,16 +538,20 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
             Andamento Valutazioni
           </h2>
           <p className="text-xs text-muted-foreground mb-4">
-            Volume mensile delle valutazioni educative registrate
+            Volume mensile delle valutazioni educative con proiezione tratteggiata
           </p>
-          <div className="h-[240px] w-full">
+          <div className="h-[250px] w-full">
             <AreaChart
               data={trendSeries}
               status={loading && !stats ? "loading" : "ready"}
               aspectRatio="16 / 7"
             >
-              <Grid horizontal />
-              <Area dataKey="valutazioni" stroke="var(--chart-1)" />
+              <Background />
+              <Area
+                dataKey="valutazioni"
+                stroke="var(--chart-1)"
+                fillOpacity={0.28}
+              />
               {projectionPoints.length > 1 && (
                 <ProjectionLine
                   data={projectionPoints}
@@ -516,13 +575,37 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
           <p className="text-xs text-muted-foreground mb-4">
             Distribuzione utenze attive per fascia d&apos;età
           </p>
-          <div className="h-[240px] w-full">
+          <div className="h-[250px] w-full">
             {ageBarData.length > 0 ? (
-              <BarChart data={ageBarData} xDataKey="name" aspectRatio="4 / 3">
-                <Grid horizontal />
-                <Bar dataKey="utenti" fill="var(--chart-4)" />
+              <BarChart
+                data={ageBarData}
+                xDataKey="name"
+                aspectRatio="4 / 3"
+                squareSnap={{ squareGap: 3 }}
+              >
+                <PatternPreset
+                  id="autify-age-track"
+                  preset="diagonal-up"
+                  color="var(--chart-grid)"
+                />
+                <BarColumnTrack
+                  fill="url(#autify-age-track)"
+                  opacity={0.55}
+                  squareGap={3}
+                  squareRadius={0.5}
+                />
+                <BarSquares
+                  dataKey="utenti"
+                  fill="var(--chart-4)"
+                  squareGap={3}
+                  squareRadius={0.5}
+                />
                 <BarXAxis />
-                <ChartTooltip />
+                <ChartTooltip
+                  showCrosshair={false}
+                  dotVariant="ring"
+                  dotRadiusFraction={0.5}
+                />
               </BarChart>
             ) : (
               <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
