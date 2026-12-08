@@ -20,7 +20,7 @@ import {
   UserX,
   ChevronRight,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { autifyApi, ApiError } from "@/lib/api";
 import type {
   DashboardAlertItem,
@@ -180,6 +180,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [hoveredRing, setHoveredRing] = useState<number | null>(null);
+  const prefersReduced = useReducedMotion();
 
   const sparkHover = useSparklineHover<TrendRow>();
 
@@ -355,6 +356,24 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
     ];
   }, [stats]);
 
+  if (loading && !stats) {
+    return (
+      <div className="mx-auto max-w-[1640px] space-y-6 px-4 py-4 sm:px-6 lg:px-8 animate-pulse">
+        <div className="h-14 w-72 rounded-2xl bg-white/70" />
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="autify-surface-card h-36 p-5" />
+          ))}
+        </div>
+        <div className="autify-surface-card h-16 p-4" />
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="autify-surface-card h-80 xl:col-span-5" />
+          <div className="autify-surface-card h-80 xl:col-span-7" />
+        </div>
+      </div>
+    );
+  }
+
   if (error && !stats) {
     return (
       <div className="mx-auto max-w-4xl p-6">
@@ -376,8 +395,8 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
 
   return (
     <motion.div
-      variants={staggerContainerVariants}
-      initial="hidden"
+      variants={prefersReduced ? undefined : staggerContainerVariants}
+      initial={prefersReduced ? false : "hidden"}
       animate="visible"
       className="mx-auto max-w-[1640px] space-y-6 px-4 py-4 sm:px-6 lg:px-8"
     >
@@ -582,10 +601,10 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 <motion.button
                   key={item.filter}
                   type="button"
-                  whileHover={{ y: -2, scale: 1.02 }}
-                  whileTap={{ scale: 0.97 }}
+                  whileHover={prefersReduced ? undefined : { y: -2, scale: 1.02 }}
+                  whileTap={prefersReduced ? undefined : { scale: 0.97 }}
                   onClick={() => onNavigateToUsers({ filter: item.filter })}
-                  className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-xs transition-colors ${item.tone}`}
+                  className={`cursor-pointer inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${item.tone}`}
                 >
                   <Icon className="h-3.5 w-3.5" />
                   <span>{item.label}</span>
@@ -727,12 +746,12 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                   <motion.button
                     key={`${alert.paziente_id ?? alert.id_paziente ?? idx}-${idx}`}
                     type="button"
-                    whileHover={{ x: 3 }}
+                    whileHover={prefersReduced ? undefined : { x: 3 }}
                     transition={{ duration: 0.15 }}
                     onClick={() =>
                       onNavigateToUsers({ search: meta.displayName })
                     }
-                    className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-transparent bg-secondary/40 px-3 py-2.5 text-left transition-all hover:border-primary/20 hover:bg-white hover:shadow-sm"
+                    className="cursor-pointer group flex w-full items-center justify-between gap-3 rounded-2xl border border-transparent bg-secondary/40 px-3 py-2.5 text-left transition-all hover:border-primary/25 hover:bg-white hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div

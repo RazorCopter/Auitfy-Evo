@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.5.0] - 2026-12-08 (Autify-Evo — Dashboard Polish ui-ux-pro-max)
+
+### Enhanced
+- **Dashboard (`DashboardView.tsx`):** applicate le linee guida `ui-ux-pro-max` (*Data-Dense Dashboard*): aggiunto stato di caricamento **Skeleton**, supporto completo `prefers-reduced-motion`, `focus-visible` ring per navigazione da tastiera e `cursor-pointer` su tutti gli elementi interattivi.
+
 ## [5.4.2] - 2026-12-08 (Autify-Evo — Badge OGVA/SABS/OSO & Etichette Grafico Domini)
 
 ### Fixed
