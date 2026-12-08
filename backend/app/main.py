@@ -34,7 +34,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Autify API",
     description="API per la piattaforma Multi-Frontend (Admin/Client) Autify di Valutazione Multidimensionale.",
-    version="5.0.0",
+    version="5.0.1",
     lifespan=lifespan,
 )
 
@@ -48,7 +48,7 @@ app.add_middleware(AuditContextMiddleware)
 
 import os
 
-_cors_origins_env = os.getenv("CORS_ORIGINS", "https://tiglio.autify.it,http://localhost:8090,http://localhost:8000")
+_cors_origins_env = os.getenv("CORS_ORIGINS", "https://tiglio.autify.it,http://localhost:8090,http://localhost:8000,http://localhost:3000")
 _allowed_origins = [orig.strip() for orig in _cors_origins_env.split(",") if orig.strip()]
 
 # Configurazione CORS per permettere le chiamate dai frontend (Admin e Client)

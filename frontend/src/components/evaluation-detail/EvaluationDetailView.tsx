@@ -25,6 +25,7 @@ import { RadarArea } from "@/components/charts/radar-area";
 import { BarChart } from "@/components/charts/bar-chart";
 import { Bar } from "@/components/charts/bar";
 import { BarXAxis } from "@/components/charts/bar-x-axis";
+import { Gauge } from "@/components/charts/gauge";
 import { Grid } from "@/components/charts/grid";
 import { ChartTooltip } from "@/components/charts/tooltip";
 import HoldButton from "@/components/kokonutui/hold-button";
@@ -313,35 +314,98 @@ export function EvaluationDetailView({
                 Meno di 3 domini per il grafico radar.
               </p>
             )}
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               {analysis.indice_qv != null && (
                 <Badge variant="default">Indice QdV: {analysis.indice_qv}</Badge>
               )}
               {analysis.fascia_qv && (
                 <Badge variant="secondary">{analysis.fascia_qv}</Badge>
               )}
-              {analysis.indice_bisogni_sostegno != null && (
+              {analysis.indice_sis != null && (
                 <Badge variant="default">
-                  Indice Sostegno: {analysis.indice_bisogni_sostegno}
+                  Indice SIS: {analysis.indice_sis}
                 </Badge>
               )}
-            </div>
-          </div>
-
-          <div className="autify-surface-card p-6 xl:col-span-7">
-            <h2 className="text-sm font-extrabold text-foreground mb-4">
-              Punteggi per Dominio
-            </h2>
-            <div className="h-[280px] w-full">
-              {barData.length > 0 && (
-                <BarChart data={barData} xDataKey="name" aspectRatio="16 / 9">
-                  <Grid horizontal />
-                  <Bar dataKey="punteggio" fill="var(--chart-1)" />
-                  <BarXAxis />
-                  <ChartTooltip />
-                </BarChart>
+              {analysis.classificazione_intensita && (
+                <Badge variant="secondary">
+                  {analysis.classificazione_intensita}
+                </Badge>
+              )}
+              {analysis.percentile != null && (
+                <Badge variant="outline">Percentile: {analysis.percentile}°</Badge>
               )}
             </div>
+            {(analysis.indice_qv != null || analysis.indice_sis != null) && (
+              <div className="mt-4 w-full max-w-[220px]">
+                <Gauge
+                  value={Math.min(
+                    100,
+                    Math.max(
+                      0,
+                      Math.round(
+                        ((Number(analysis.indice_sis ?? analysis.indice_qv ?? 100) - 50) /
+                          100) *
+                          100
+                      )
+                    )
+                  )}
+                  centerValue={Number(analysis.indice_sis ?? analysis.indice_qv ?? 0)}
+                  defaultLabel={analysis.indice_sis != null ? "Indice SIS" : "Indice QdV"}
+                  height={130}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="autify-surface-card p-6 xl:col-span-7 space-y-5">
+            <div>
+              <h2 className="text-sm font-extrabold text-foreground mb-4">
+                Punteggi per Dominio
+              </h2>
+              <div className="h-[260px] w-full">
+                {barData.length > 0 && (
+                  <BarChart data={barData} xDataKey="name" aspectRatio="16 / 9">
+                    <Grid horizontal />
+                    <Bar dataKey="punteggio" fill="var(--chart-1)" />
+                    <BarXAxis />
+                    <ChartTooltip />
+                  </BarChart>
+                )}
+              </div>
+            </div>
+
+            {(analysis.alert_medico ||
+              analysis.alert_comportamentale ||
+              (analysis.sezione_2_top4 && analysis.sezione_2_top4.length > 0)) && (
+              <div className="border-t border-border pt-4 space-y-3 text-xs">
+                <div className="flex flex-wrap gap-2">
+                  {analysis.alert_medico && (
+                    <Badge variant="destructive">
+                      Alert Sez. 3 Fisica ({analysis.dettaglio_medico?.totale ?? 0} segnalazioni)
+                    </Badge>
+                  )}
+                  {analysis.alert_comportamentale && (
+                    <Badge variant="destructive">
+                      Alert Sez. 3 Comportamentale ({analysis.dettaglio_comportamentale?.totale ?? 0} segnalazioni)
+                    </Badge>
+                  )}
+                </div>
+                {analysis.sezione_2_top4 && analysis.sezione_2_top4.length > 0 && (
+                  <div>
+                    <p className="font-bold text-foreground mb-1">
+                      Priorità Sezione 2 (Protezione e Tutela):
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {analysis.sezione_2_top4.map((item, idx) => (
+                        <Badge key={idx} variant="outline">
+                          #{idx + 1} {String(item.codice ?? item.id ?? item.testo ?? "")}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -432,6 +496,40 @@ export function EvaluationDetailView({
                     }}
                     className="h-7 w-16 text-center rounded-lg bg-card"
                   />
+                ) : editMode &&
+                  typeof ans.punteggio === "object" &&
+                  ans.punteggio !== null &&
+                  "F" in ans.punteggio ? (
+                  <div className="flex items-center gap-1">
+                    {(["F", "D", "T"] as const).map((dim) => {
+                      const obj = ans.punteggio as Record<string, number>;
+                      const maxVal =
+                        ans.codice_domanda === "A3" && dim === "F" ? 3 : 4;
+                      return (
+                        <Input
+                          key={dim}
+                          type="number"
+                          min={0}
+                          max={maxVal}
+                          aria-label={`${ans.codice_domanda} ${dim}`}
+                          value={obj[dim] ?? 0}
+                          onChange={(e) => {
+                            const v = Math.min(
+                              maxVal,
+                              Math.max(0, Number(e.target.value || 0))
+                            );
+                            const next = [...editAnswers];
+                            next[idx] = {
+                              ...ans,
+                              punteggio: { ...obj, [dim]: v },
+                            };
+                            setEditAnswers(next);
+                          }}
+                          className="h-7 w-11 px-1 text-center rounded-lg bg-card"
+                        />
+                      );
+                    })}
+                  </div>
                 ) : (
                   <Badge variant="secondary" className="font-mono">
                     {typeof ans.punteggio === "object"

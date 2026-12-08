@@ -172,3 +172,8 @@ Se stai riprendendo il lavoro in una nuova conversazione senza contesto preceden
 #### `MT-Q3` — Commit & Push su `https://github.com/RazorCopter/Auitfy-Evo.git` (`DONE`)
 - Verificati `git remote -v` (`origin` → `https://github.com/RazorCopter/Auitfy-Evo.git`, `upstream` push `DISABLED`).
 - Commit e push eseguiti su `origin`.
+
+### Sessione 7 — 2026-12-08 (Consolidamento Post-Audit v5.0.1)
+- Risolti tutti e 6 i bug di contratto backend P0 emersi dalla code review (`GET /ai/capabilities`, `PUT /scales/{id}`, domande `composito`, vincolo SIS `A3` `F<=3` + legende, chiavi analisi SIS top-level, date italiane + `ProjectionLine` Dashboard).
+- Chiusi i gap funzionali P1 (`react-markdown` nel `DocumentReaderView`, selezione `history_report_ids` C5 + note + cleanup polling in `MultidimensionalView`, `Gauge` Bklit + editing inline `{F,D,T}` SIS in `EvaluationDetailView`, rilascio licenza con `HoldButton` in `LicenseView`, discovery modelli/parametri generazione-rete/`required_scale_types`/modifica operatori/cambio password personale in `SettingsView`, `beforeunload` nei Wizard).
+- Aggiunto `frontend/eslint.config.mjs`, rimossa dipendenza `cn`, aggiunto `http://localhost:3000` al default `CORS_ORIGINS`, propagata versione `5.0.1` via `bump_version.py`.

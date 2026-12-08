@@ -73,11 +73,12 @@ export interface AISettingsPatch {
 }
 
 export interface AICapabilities {
-  ai_enabled: boolean;
-  viewer_ai_enabled: boolean;
   active_provider: AIProvider;
-  model: string;
-  configured: boolean;
+  viewer_ai_enabled: boolean;
+  can_analyze: boolean;
+  gemini?: { model?: string };
+  openai?: { model?: string };
+  openai_compatible?: { model?: string };
 }
 
 export interface AITestConnectionResponse {

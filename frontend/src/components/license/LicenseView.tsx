@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import HoldButton from "@/components/kokonutui/hold-button";
 
 interface LicenseViewProps {
   blocking?: boolean;
@@ -108,6 +109,20 @@ export function LicenseView({
       );
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleDeactivate = async () => {
+    try {
+      const res = await autifyApi.deactivateLicense();
+      setStatus(res);
+      toast.success("Licenza disattivata e rilasciata.");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Impossibile disattivare la licenza."
+      );
     }
   };
 
@@ -225,6 +240,23 @@ export function LicenseView({
               {activating ? "Attivazione..." : "Attiva Licenza"}
             </Button>
           </div>
+          {!blocking && status?.valid && !status.trial && (
+            <div className="pt-3 border-t border-border flex items-center justify-between gap-3">
+              <span className="text-xs text-muted-foreground">
+                Devi spostare Autify su un altro server? Rilascia prima questa licenza.
+              </span>
+              <HoldButton
+                variant="orange"
+                holdDuration={1400}
+                holdingLabel="Tieni premuto per rilasciare..."
+                completeLabel="Rilasciata"
+                onHoldComplete={handleDeactivate}
+                className="h-9 text-xs"
+              >
+                Rilascia Licenza
+              </HoldButton>
+            </div>
+          )}
         </form>
       ) : (
         <p className="rounded-xl border border-border bg-secondary/40 p-3 text-xs text-muted-foreground">

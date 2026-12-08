@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.0.1] - 2026-12-08 (Autify-Evo — Consolidamento Contratti & Parità)
+
+### Fixed & Improved
+- **Contratti Backend P0 risolti:** allineati `GET /ai/capabilities` (`can_analyze` + modello provider), `PUT /scales/{id}` (payload `Scale` completo), domande di tipo `"composito"` nel Wizard Standard, vincolo SIS `A3` (`Frequenza max = 3`) + legende ufficiali, chiavi analisi SIS (`indice_sis`, `classificazione_intensita`, `sezione_2_top4`, alert Sez. 3) e parsing date italiano + `ProjectionLine` nel grafico `AreaChart` della Dashboard.
+- **Parità Funzionale P1 & Skill UI P2:** rendering Markdown sicuro (`react-markdown` + `remark-gfm`) nel Lettore Relazioni, selezione relazioni storiche C5 + editing note + cleanup polling in `MultidimensionalView`, `Gauge` Bklit UI + editing inline `{F,D,T}` in `EvaluationDetailView`, rilascio licenza con `HoldButton` in `LicenseView`, discovery modelli/parametri generazione-rete/modifica operatori/cambio password personale/`required_scale_types` in `SettingsView`.
+- **DevOps:** aggiunto `frontend/eslint.config.mjs`, rimossa dipendenza superflua `cn` e aggiunto `http://localhost:3000` al default `CORS_ORIGINS`.
+
 ## [5.0.0] - 2026-12-08 (Autify-Evo)
 
 ### Added & Changed

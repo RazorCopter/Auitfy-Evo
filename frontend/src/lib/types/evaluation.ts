@@ -88,12 +88,18 @@ export interface PsychometricAnalysis {
   anno?: number;
   data_compilazione?: string;
   indice_qv?: number | null;
-  percentile?: number | null;
+  percentile?: number | string | null;
   fascia_qv?: string | null;
-  indice_bisogni_sostegno?: number | null;
-  percentile_sis?: number | null;
-  livello_sis?: string | null;
+  indice_sis?: number | null;
+  somma_punteggi_standard?: number | null;
+  classificazione_intensita?: string | null;
+  sezione_2_top4?: Record<string, unknown>[];
+  alert_medico?: boolean;
+  alert_comportamentale?: boolean;
+  dettaglio_medico?: SISSezione3Detail | null;
+  dettaglio_comportamentale?: SISSezione3Detail | null;
+  validation_status?: string | null;
+  validation_message?: string | null;
   domini: PsychometricDomainResult[];
-  sis_supplementare?: SISSupplementaryResult | null;
   [key: string]: unknown;
 }

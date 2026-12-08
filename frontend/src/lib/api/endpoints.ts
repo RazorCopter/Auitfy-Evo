@@ -165,10 +165,10 @@ export const autifyApi = {
     });
   },
 
-  renameScale: (id: string, nome: string) =>
-    apiRequest<Scale>(`/api/admin/scales/${encodeURIComponent(id)}`, {
+  updateScale: (scale: Scale) =>
+    apiRequest<Scale>(`/api/admin/scales/${encodeURIComponent(scale.id)}`, {
       method: "PUT",
-      body: JSON.stringify({ nome }),
+      body: JSON.stringify(scale),
     }),
 
   deleteScale: (id: string) =>

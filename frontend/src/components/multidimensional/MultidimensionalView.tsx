@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   BookOpenCheck,
@@ -9,6 +9,8 @@ import {
   ExternalLink,
   GitCompare,
   Paperclip,
+  Pencil,
+  Save,
   Sparkles,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -81,6 +83,16 @@ export function MultidimensionalView({
   const [analyzing, setAnalyzing] = useState(false);
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingNoteText, setEditingNoteText] = useState("");
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -197,10 +209,11 @@ export function MultidimensionalView({
       });
 
       if (res.job_id) {
-        // Polling job asincrono 202 Accepted (C4)
+        // Polling job asincrono 202 Accepted (C4) con cleanup su unmount
         let done = false;
-        while (!done) {
+        while (!done && mountedRef.current) {
           await new Promise((r) => setTimeout(r, 3000));
+          if (!mountedRef.current) return;
           const job = await autifyApi.getAiJob(res.job_id);
           if (job.status === "completed") {
             done = true;
@@ -247,6 +260,19 @@ export function MultidimensionalView({
     } catch (err) {
       toast.error(
         err instanceof ApiError ? err.message : "Errore eliminazione."
+      );
+    }
+  };
+
+  const handleSaveReportNote = async (id: string) => {
+    try {
+      await autifyApi.updateAiAnalysis(id, editingNoteText);
+      toast.success("Note della relazione aggiornate.");
+      setEditingNoteId(null);
+      await loadAll();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Errore aggiornamento note."
       );
     }
   };
@@ -454,7 +480,8 @@ export function MultidimensionalView({
                 </div>
                 {capabilities && (
                   <Badge variant="secondary" className="text-[11px]">
-                    {capabilities.active_provider} · {capabilities.model || "default"}
+                    {capabilities.active_provider} ·{" "}
+                    {capabilities[capabilities.active_provider]?.model || "default"}
                   </Badge>
                 )}
               </div>
@@ -509,6 +536,43 @@ export function MultidimensionalView({
                     </div>
                   </div>
 
+                  {savedAiReports.length > 0 && (
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-muted-foreground">
+                        Relazioni pregresse nel contesto ({selectedHistoryIds.length})
+                      </span>
+                      <div className="max-h-28 overflow-y-auto space-y-1.5 rounded-xl border border-border bg-secondary/30 p-2.5">
+                        {savedAiReports.map((rep) => {
+                          const checked = selectedHistoryIds.includes(rep.id);
+                          return (
+                            <label
+                              key={rep.id}
+                              className="flex items-center gap-2 text-xs font-medium cursor-pointer"
+                            >
+                              <Checkbox
+                                checked={checked}
+                                onCheckedChange={(v) =>
+                                  setSelectedHistoryIds((prev) =>
+                                    v
+                                      ? [...prev, rep.id]
+                                      : prev.filter((id) => id !== rep.id)
+                                  )
+                                }
+                              />
+                              <span className="truncate">
+                                Relazione del {rep.timestamp.slice(0, 10)} (
+                                {rep.review_status === "approved"
+                                  ? "Approvata"
+                                  : "Bozza"}
+                                )
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <Textarea
                     value={aiNotes}
                     onChange={(e) => setAiNotes(e.target.value)}
@@ -557,10 +621,7 @@ export function MultidimensionalView({
 
                   <Button
                     onClick={handleRunAi}
-                    disabled={
-                      capabilities !== null &&
-                      (!capabilities.configured || !capabilities.ai_enabled)
-                    }
+                    disabled={capabilities !== null && !capabilities.can_analyze}
                     className="w-full gap-2 rounded-xl font-bold"
                   >
                     <Sparkles className="h-4 w-4" />
@@ -599,6 +660,54 @@ export function MultidimensionalView({
                         <p className="line-clamp-2 text-xs text-muted-foreground">
                           {rep.report}
                         </p>
+                        {rep.evaluations_used.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {rep.evaluations_used.map((evId) => (
+                              <Badge
+                                key={evId}
+                                variant="outline"
+                                className="text-[10px] font-mono"
+                              >
+                                Fonte: {evId.slice(0, 10)}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                        {editingNoteId === rep.id ? (
+                          <div className="space-y-2 pt-1">
+                            <Textarea
+                              value={editingNoteText}
+                              onChange={(e) => setEditingNoteText(e.target.value)}
+                              rows={2}
+                              className="rounded-xl text-xs bg-card"
+                              placeholder="Note educative sulla relazione..."
+                            />
+                            <div className="flex gap-1.5">
+                              <Button
+                                size="sm"
+                                onClick={() => handleSaveReportNote(rep.id)}
+                                className="h-7 gap-1 rounded-lg text-xs font-bold"
+                              >
+                                <Save className="h-3 w-3" />
+                                Salva Nota
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setEditingNoteId(null)}
+                                className="h-7 rounded-lg text-xs"
+                              >
+                                Annulla
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          rep.notes && (
+                            <p className="rounded-lg bg-card/80 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                              Note: {rep.notes}
+                            </p>
+                          )
+                        )}
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           <Button
                             size="sm"
@@ -621,6 +730,20 @@ export function MultidimensionalView({
                             <Download className="h-3.5 w-3.5" />
                             PDF
                           </Button>
+                          {isAdmin && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setEditingNoteId(rep.id);
+                                setEditingNoteText(rep.notes ?? "");
+                              }}
+                              className="gap-1 rounded-xl text-xs bg-card"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              Note
+                            </Button>
+                          )}
                           {isAdmin && isDraft && (
                             <Button
                               size="sm"

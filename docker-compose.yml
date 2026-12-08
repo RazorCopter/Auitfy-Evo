@@ -4,7 +4,7 @@ services:
     build:
       context: ./backend
       args:
-        - CACHE_BUST=5.0.0
+        - CACHE_BUST=5.0.1
     pull_policy: build
     environment:
       - MONGODB_URL=${MONGODB_URL:-mongodb://autify-db:27017/?replicaSet=autify-rs}
@@ -16,7 +16,7 @@ services:
       - TZ=Europe/Rome
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - JWT_EXPIRY_MINUTES=${JWT_EXPIRY_MINUTES:-60}
-      - CORS_ORIGINS=${CORS_ORIGINS:-https://tiglio.autify.it,http://localhost:8090,http://localhost:8000}
+      - CORS_ORIGINS=${CORS_ORIGINS:-https://tiglio.autify.it,http://localhost:8090,http://localhost:8000,http://localhost:3000}
       - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:-}
       - LICENSE_SERVER_URL=${LICENSE_SERVER_URL}
       - LICENSE_SHARED_SECRET=${LICENSE_SHARED_SECRET}
@@ -51,7 +51,7 @@ services:
     build:
       context: ./frontend
       args:
-        - CACHE_BUST=5.0.0
+        - CACHE_BUST=5.0.1
     pull_policy: build
     ports:
       - "8090:80"

@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
 import type {
+  AIProtocol,
   AIProvider,
   AISettingsResponse,
   ExpiryPolicy,
@@ -50,10 +51,23 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
   const [compatBaseUrl, setCompatBaseUrl] = useState("");
   const [compatModel, setCompatModel] = useState("");
   const [compatKey, setCompatKey] = useState("");
+  const [compatProtocol, setCompatProtocol] = useState<AIProtocol>("chat_completions");
+  const [discoveredModels, setDiscoveredModels] = useState<string[]>([]);
+  const [discovering, setDiscovering] = useState(false);
+  const [temperature, setTemperature] = useState<string>("");
+  const [maxOutputTokens, setMaxOutputTokens] = useState<number>(4096);
+  const [timeoutSeconds, setTimeoutSeconds] = useState<number>(300);
+  const [maxRetries, setMaxRetries] = useState<number>(2);
   const [viewerAiEnabled, setViewerAiEnabled] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [savingAi, setSavingAi] = useState(false);
   const [testingAi, setTestingAi] = useState(false);
+
+  // Cambio password personale
+  const [ownCurrentPwd, setOwnCurrentPwd] = useState("");
+  const [ownNewPwd, setOwnNewPwd] = useState("");
+  const [ownConfirmPwd, setOwnConfirmPwd] = useState("");
+  const [changingOwnPwd, setChangingOwnPwd] = useState(false);
 
   // Expiry Policy C6
   const [policy, setPolicy] = useState<ExpiryPolicy>({
@@ -98,6 +112,15 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
       setOpenaiModel(aiRes.openai.model);
       setCompatBaseUrl(aiRes.openai_compatible.base_url);
       setCompatModel(aiRes.openai_compatible.model);
+      setCompatProtocol(aiRes.openai_compatible.protocol);
+      setTemperature(
+        aiRes.generation.temperature != null
+          ? String(aiRes.generation.temperature)
+          : ""
+      );
+      setMaxOutputTokens(aiRes.generation.max_output_tokens ?? 4096);
+      setTimeoutSeconds(aiRes.network.timeout_seconds ?? 300);
+      setMaxRetries(aiRes.network.max_retries ?? 2);
       setViewerAiEnabled(aiRes.viewer_ai_enabled);
       setSystemPrompt(aiRes.system_prompt ?? "");
       setUsers(usersRes);
@@ -121,6 +144,14 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
         active_provider: provider,
         viewer_ai_enabled: viewerAiEnabled,
         system_prompt: systemPrompt,
+        generation: {
+          temperature: temperature.trim() ? Number(temperature) : null,
+          max_output_tokens: maxOutputTokens,
+        },
+        network: {
+          timeout_seconds: timeoutSeconds,
+          max_retries: maxRetries,
+        },
         gemini: {
           model: geminiModel,
           ...(geminiKey.trim() ? { api_key: geminiKey.trim() } : {}),
@@ -132,6 +163,7 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
         openai_compatible: {
           base_url: compatBaseUrl.trim() || undefined,
           model: compatModel.trim() || undefined,
+          protocol: compatProtocol,
           ...(compatKey.trim() ? { api_key: compatKey.trim() } : {}),
         },
       });
@@ -164,6 +196,79 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
       );
     } finally {
       setTestingAi(false);
+    }
+  };
+
+  const handleDiscoverModels = async () => {
+    setDiscovering(true);
+    try {
+      const res = await autifyApi.discoverOpenAICompatibleModels({
+        base_url: compatBaseUrl.trim() || undefined,
+        api_key: compatKey.trim() || undefined,
+      });
+      setDiscoveredModels(res.models);
+      toast.success(`Trovati ${res.count} modelli disponibili.`);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Errore discovery modelli."
+      );
+    } finally {
+      setDiscovering(false);
+    }
+  };
+
+  const handleToggleUserAi = async (u: UserResponse) => {
+    try {
+      await autifyApi.updateUser(u.username, { ai_enabled: !u.ai_enabled });
+      toast.success(`Permesso IA aggiornato per ${u.username}.`);
+      await loadAll();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Errore aggiornamento operatore."
+      );
+    }
+  };
+
+  const handleToggleUserRole = async (u: UserResponse) => {
+    const nextRole: UserRole = u.role === "admin" ? "viewer" : "admin";
+    try {
+      await autifyApi.updateUser(u.username, { role: nextRole });
+      toast.success(`Ruolo di ${u.username} aggiornato a ${nextRole}.`);
+      await loadAll();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Errore aggiornamento ruolo."
+      );
+    }
+  };
+
+  const handleChangeOwnPassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (ownNewPwd.length < 12) {
+      toast.error("La nuova password deve avere almeno 12 caratteri.");
+      return;
+    }
+    if (ownNewPwd !== ownConfirmPwd) {
+      toast.error("La conferma password non coincide.");
+      return;
+    }
+    setChangingOwnPwd(true);
+    try {
+      await autifyApi.changeOwnPassword({
+        current_password: ownCurrentPwd,
+        new_password: ownNewPwd,
+        confirm_password: ownConfirmPwd,
+      });
+      setOwnCurrentPwd("");
+      setOwnNewPwd("");
+      setOwnConfirmPwd("");
+      toast.success("Password personale aggiornata. Effettua il login se richiesto.");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Errore cambio password."
+      );
+    } finally {
+      setChangingOwnPwd(false);
     }
   };
 
@@ -297,6 +402,10 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
             <ShieldCheck className="h-3.5 w-3.5" />
             Licenza
           </TabsTrigger>
+          <TabsTrigger value="account" className="gap-1.5 rounded-xl text-xs font-bold">
+            <KeyRound className="h-3.5 w-3.5" />
+            Account &amp; Password
+          </TabsTrigger>
         </TabsList>
 
         {/* TAB IA */}
@@ -405,23 +514,51 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
                 {provider === "openai_compatible" && (
                   <>
                     <div className="space-y-1.5">
-                      <Label>Base URL</Label>
-                      <Input
-                        value={compatBaseUrl}
-                        onChange={(e) => setCompatBaseUrl(e.target.value)}
-                        placeholder="https://..."
-                        className="rounded-xl"
-                      />
+                      <Label>Base URL &amp; Protocollo</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          value={compatBaseUrl}
+                          onChange={(e) => setCompatBaseUrl(e.target.value)}
+                          placeholder="https://..."
+                          className="rounded-xl flex-1"
+                        />
+                        <select
+                          value={compatProtocol}
+                          onChange={(e) =>
+                            setCompatProtocol(e.target.value as AIProtocol)
+                          }
+                          className="h-10 rounded-xl border border-input bg-card px-2 text-xs font-semibold"
+                        >
+                          <option value="chat_completions">Chat</option>
+                          <option value="responses">Responses</option>
+                        </select>
+                      </div>
                     </div>
                     <div className="space-y-1.5">
-                      <Label>Modello &amp; API Key</Label>
+                      <div className="flex items-center justify-between">
+                        <Label>Modello &amp; API Key</Label>
+                        <button
+                          type="button"
+                          onClick={handleDiscoverModels}
+                          disabled={discovering}
+                          className="text-[11px] font-bold text-primary hover:underline"
+                        >
+                          {discovering ? "Ricerca..." : "Scopri modelli"}
+                        </button>
+                      </div>
                       <div className="flex gap-2">
                         <Input
                           value={compatModel}
                           onChange={(e) => setCompatModel(e.target.value)}
                           placeholder="Modello"
+                          list="compat-models-list"
                           className="rounded-xl"
                         />
+                        <datalist id="compat-models-list">
+                          {discoveredModels.map((m) => (
+                            <option key={m} value={m} />
+                          ))}
+                        </datalist>
                         <Input
                           type="password"
                           value={compatKey}
@@ -433,6 +570,59 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
                     </div>
                   </>
                 )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="space-y-1">
+                  <Label className="text-xs">Temperature</Label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    min={0}
+                    max={2}
+                    value={temperature}
+                    onChange={(e) => setTemperature(e.target.value)}
+                    placeholder="Auto"
+                    className="rounded-xl"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Max Output Tokens</Label>
+                  <Input
+                    type="number"
+                    min={128}
+                    max={65536}
+                    value={maxOutputTokens}
+                    onChange={(e) =>
+                      setMaxOutputTokens(Number(e.target.value || 4096))
+                    }
+                    className="rounded-xl"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Timeout (s)</Label>
+                  <Input
+                    type="number"
+                    min={5}
+                    max={600}
+                    value={timeoutSeconds}
+                    onChange={(e) =>
+                      setTimeoutSeconds(Number(e.target.value || 300))
+                    }
+                    className="rounded-xl"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Max Retries</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={5}
+                    value={maxRetries}
+                    onChange={(e) => setMaxRetries(Number(e.target.value || 2))}
+                    className="rounded-xl"
+                  />
+                </div>
               </div>
 
               <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
@@ -520,6 +710,35 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
                     />
                   </div>
                 ))}
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs font-bold uppercase text-muted-foreground">
+                  Scale obbligatorie per la copertura documentale
+                </Label>
+                <div className="flex flex-wrap gap-2">
+                  {SCALE_KINDS.map((kind) => {
+                    const checked = policy.required_scale_types.includes(kind);
+                    return (
+                      <label
+                        key={kind}
+                        className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-secondary/40 px-3 py-1.5 text-xs font-bold uppercase"
+                      >
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(v) => {
+                            const next = v
+                              ? [...policy.required_scale_types, kind]
+                              : policy.required_scale_types.filter((k) => k !== kind);
+                            if (next.length === 0) return;
+                            setPolicy({ ...policy, required_scale_types: next });
+                          }}
+                        />
+                        <span>{kind}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="max-w-xs space-y-1.5">
@@ -625,16 +844,34 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
                         </div>
                       </div>
                       {!u.is_default && (
-                        <HoldButton
-                          variant="red"
-                          holdDuration={1100}
-                          holdingLabel="Tieni premuto..."
-                          completeLabel="Eliminato"
-                          onHoldComplete={() => handleDeleteUser(u.username)}
-                          className="h-8 min-w-0 px-2.5 text-xs"
-                        >
-                          Elimina
-                        </HoldButton>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleToggleUserRole(u)}
+                            className="h-8 rounded-lg text-xs"
+                          >
+                            {u.role === "admin" ? "Rendi Viewer" : "Rendi Admin"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleToggleUserAi(u)}
+                            className="h-8 rounded-lg text-xs"
+                          >
+                            {u.ai_enabled ? "Disabilita IA" : "Abilita IA"}
+                          </Button>
+                          <HoldButton
+                            variant="red"
+                            holdDuration={1100}
+                            holdingLabel="Tieni premuto..."
+                            completeLabel="Eliminato"
+                            onHoldComplete={() => handleDeleteUser(u.username)}
+                            className="h-8 min-w-0 px-2.5 text-xs"
+                          >
+                            Elimina
+                          </HoldButton>
+                        </div>
                       )}
                     </div>
                   ))}
@@ -703,6 +940,54 @@ export function SettingsView({ isAdmin }: SettingsViewProps) {
         {/* TAB LICENZA */}
         <TabsContent value="license">
           <LicenseView isAdmin={isAdmin} />
+        </TabsContent>
+
+        {/* TAB ACCOUNT & PASSWORD */}
+        <TabsContent value="account">
+          <div className="autify-surface-card p-6 max-w-md space-y-4">
+            <h2 className="text-base font-extrabold">
+              Cambio Password Personale
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              L&apos;aggiornamento della password revoca le sessioni attive
+              precedenti (minimo 12 caratteri).
+            </p>
+            <form onSubmit={handleChangeOwnPassword} className="space-y-3">
+              <Input
+                type="password"
+                value={ownCurrentPwd}
+                onChange={(e) => setOwnCurrentPwd(e.target.value)}
+                placeholder="Password attuale"
+                required
+                className="rounded-xl"
+              />
+              <Input
+                type="password"
+                value={ownNewPwd}
+                onChange={(e) => setOwnNewPwd(e.target.value)}
+                placeholder="Nuova password (min. 12 caratteri)"
+                required
+                minLength={12}
+                className="rounded-xl"
+              />
+              <Input
+                type="password"
+                value={ownConfirmPwd}
+                onChange={(e) => setOwnConfirmPwd(e.target.value)}
+                placeholder="Conferma nuova password"
+                required
+                minLength={12}
+                className="rounded-xl"
+              />
+              <Button
+                type="submit"
+                disabled={changingOwnPwd}
+                className="w-full rounded-xl font-bold"
+              >
+                {changingOwnPwd ? "Aggiornamento..." : "Aggiorna Password"}
+              </Button>
+            </form>
+          </div>
         </TabsContent>
       </Tabs>
     </div>

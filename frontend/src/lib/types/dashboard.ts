@@ -20,10 +20,20 @@ export interface DashboardAlertItem {
 
 export interface DashboardTrendPoint {
   mese?: string;
+  anno?: number;
+  num_mese?: number;
   label?: string;
   valore?: number;
   count?: number;
+  dettaglio_scale?: Record<string, number>;
   [key: string]: unknown;
+}
+
+export interface DashboardScaleDistribution {
+  scala_id: string;
+  scala_nome: string;
+  count: number;
+  percentuale: number;
 }
 
 export interface DashboardStats {
@@ -53,7 +63,7 @@ export interface DashboardStats {
     totale_mai_valutati: number;
     totale_incompleti: number;
   };
-  distribuzione_scale: Record<string, number>;
+  distribuzione_scale: DashboardScaleDistribution[];
   trend_somministrazioni: DashboardTrendPoint[];
   forecast_somministrazioni: DashboardTrendPoint[];
   ultimi_alert: DashboardAlertItem[];

@@ -36,10 +36,44 @@ const MACRO_STEPS = [
   "Ranking Top-4 & Riepilogo",
 ];
 
-const FDT_LABELS: { key: keyof SISItemResponse; label: string; max: number }[] = [
-  { key: "F", label: "Frequenza (0–4)", max: 4 },
-  { key: "D", label: "Durata (0–4)", max: 4 },
-  { key: "T", label: "Tipo sostegno (0–4)", max: 4 },
+const FDT_LABELS: {
+  key: keyof SISItemResponse;
+  label: string;
+  legend: string[];
+}[] = [
+  {
+    key: "F",
+    label: "Frequenza",
+    legend: [
+      "0: nessuna / <1/mese",
+      "1: almeno 1/mese",
+      "2: almeno 1/settimana",
+      "3: almeno 1/giorno",
+      "4: ogni ora o più",
+    ],
+  },
+  {
+    key: "D",
+    label: "Durata",
+    legend: [
+      "0: nessuno",
+      "1: < 30 min",
+      "2: 30 min – 2 ore",
+      "3: 2 – 4 ore",
+      "4: 4 ore o più",
+    ],
+  },
+  {
+    key: "T",
+    label: "Tipo sostegno",
+    legend: [
+      "0: nessuno",
+      "1: monitoraggio",
+      "2: prompt verbale/gestuale",
+      "3: assistenza fisica parziale",
+      "4: assistenza fisica totale",
+    ],
+  },
 ];
 
 export function SisWizardView({
@@ -73,6 +107,17 @@ export function SisWizardView({
   const [sez3Answers, setSez3Answers] = useState<Record<string, number>>({});
   const [sez3Confirmed, setSez3Confirmed] = useState(false);
   const [top4Order, setTop4Order] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (Object.keys(fdtAnswers).length === 0 && Object.keys(sez3Answers).length === 0) {
+      return;
+    }
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [fdtAnswers, sez3Answers]);
 
   useEffect(() => {
     let active = true;
@@ -270,32 +315,43 @@ export function SisWizardView({
                   {q.testo_domanda}
                 </p>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  {FDT_LABELS.map((dim) => (
-                    <div key={dim.key} className="space-y-1.5">
-                      <span className="text-[11px] font-bold text-muted-foreground">
-                        {dim.label}
-                      </span>
-                      <div className="flex gap-1.5">
-                        {[0, 1, 2, 3, 4].map((val) => {
-                          const active = current[dim.key] === val;
-                          return (
-                            <button
-                              key={val}
-                              type="button"
-                              onClick={() => updateFdt(key, dim.key, val)}
-                              className={`h-8 flex-1 rounded-lg border text-xs font-extrabold transition-colors ${
-                                active
-                                  ? "border-primary bg-primary text-white"
-                                  : "border-border bg-card text-foreground hover:bg-secondary"
-                              }`}
-                            >
-                              {val}
-                            </button>
-                          );
-                        })}
+                  {FDT_LABELS.map((dim) => {
+                    const maxAllowed = key === "A3" && dim.key === "F" ? 3 : 4;
+                    return (
+                      <div key={dim.key} className="space-y-1.5">
+                        <span className="text-[11px] font-bold text-muted-foreground">
+                          {dim.label} (0–{maxAllowed})
+                        </span>
+                        <div className="flex gap-1.5">
+                          {[0, 1, 2, 3, 4].map((val) => {
+                            const disabled = val > maxAllowed;
+                            const active = current[dim.key] === val;
+                            return (
+                              <button
+                                key={val}
+                                type="button"
+                                disabled={disabled}
+                                title={dim.legend[val]}
+                                onClick={() => updateFdt(key, dim.key, val)}
+                                className={`h-8 flex-1 rounded-lg border text-xs font-extrabold transition-colors ${
+                                  disabled
+                                    ? "border-border/50 bg-muted/40 text-muted-foreground/40 cursor-not-allowed line-through"
+                                    : active
+                                      ? "border-primary bg-primary text-white"
+                                      : "border-border bg-card text-foreground hover:bg-secondary"
+                                }`}
+                              >
+                                {val}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className="text-[10px] text-muted-foreground truncate">
+                          {dim.legend[current[dim.key]] ?? ""}
+                        </p>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             );

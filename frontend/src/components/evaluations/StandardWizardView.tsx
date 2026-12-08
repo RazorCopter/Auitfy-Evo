@@ -65,10 +65,21 @@ export function StandardWizardView({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [compositeChecks, setCompositeChecks] = useState<Record<string, boolean[]>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [noteOpen, setNoteOpen] = useState(false);
 
   const prefersReduced = useReducedMotion();
+
+  // Guardia anti-uscita accidentale durante la compilazione
+  useEffect(() => {
+    if (phase !== "questions" || Object.keys(answers).length === 0) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [phase, answers]);
 
   useEffect(() => {
     let active = true;
@@ -425,46 +436,127 @@ export function StandardWizardView({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {currentItem.question.opzioni.map((opt, idx) => {
-                  const selected = answers[currentItem.key] === opt.punteggio;
-                  return (
+              {currentItem.question.tipo === "composito" &&
+              Array.isArray(currentItem.question.sottodomande) &&
+              currentItem.question.sottodomande.length > 0 ? (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>
+                      Seleziona tutti i sotto-elementi osservati (punteggio:{" "}
+                      <strong className="text-primary">
+                        {answers[currentItem.key] ?? 0}/
+                        {currentItem.question.sottodomande.length}
+                      </strong>
+                      )
+                    </span>
                     <button
-                      key={`${opt.punteggio}-${idx}`}
                       type="button"
-                      onClick={() => selectOption(opt.punteggio)}
-                      className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all ${
-                        selected
-                          ? "border-primary bg-primary/10 shadow-xs ring-2 ring-primary/20"
-                          : "border-border bg-card hover:border-primary/40 hover:bg-secondary/50"
-                      }`}
+                      onClick={() => {
+                        const len = currentItem.question.sottodomande?.length ?? 0;
+                        setCompositeChecks((prev) => ({
+                          ...prev,
+                          [currentItem.key]: Array(len).fill(false),
+                        }));
+                        setAnswers((prev) => ({ ...prev, [currentItem.key]: 0 }));
+                      }}
+                      className="font-semibold text-primary hover:underline"
                     >
-                      <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
+                      Nessuno (0)
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {currentItem.question.sottodomande.map((sub, idx) => {
+                      const checks =
+                        compositeChecks[currentItem.key] ??
+                        Array(currentItem.question.sottodomande?.length ?? 0).fill(
+                          false
+                        );
+                      const checked = Boolean(checks[idx]);
+                      const label = String(
+                        sub.testo ?? sub.label ?? sub.nome ?? `Elemento ${idx + 1}`
+                      );
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            const next = [...checks];
+                            next[idx] = !next[idx];
+                            const total = next.filter(Boolean).length;
+                            setCompositeChecks((prev) => ({
+                              ...prev,
+                              [currentItem.key]: next,
+                            }));
+                            setAnswers((prev) => ({
+                              ...prev,
+                              [currentItem.key]: total,
+                            }));
+                          }}
+                          className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left transition-all ${
+                            checked
+                              ? "border-primary bg-primary/10 ring-2 ring-primary/20"
+                              : "border-border bg-card hover:bg-secondary/50"
+                          }`}
+                        >
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-extrabold ${
+                              checked
+                                ? "bg-primary text-white"
+                                : "bg-secondary text-muted-foreground"
+                            }`}
+                          >
+                            {checked ? "✓" : idx + 1}
+                          </span>
+                          <span className="text-sm font-semibold text-foreground">
+                            {label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {currentItem.question.opzioni.map((opt, idx) => {
+                    const selected = answers[currentItem.key] === opt.punteggio;
+                    return (
+                      <button
+                        key={`${opt.punteggio}-${idx}`}
+                        type="button"
+                        onClick={() => selectOption(opt.punteggio)}
+                        className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all ${
                           selected
-                            ? "bg-primary text-white"
-                            : "bg-secondary text-muted-foreground"
+                            ? "border-primary bg-primary/10 shadow-xs ring-2 ring-primary/20"
+                            : "border-border bg-card hover:border-primary/40 hover:bg-secondary/50"
                         }`}
                       >
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-foreground">
-                          {opt.testo_risposta}
-                        </p>
-                        {opt.descrizione && (
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {opt.descrizione}
+                        <span
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
+                            selected
+                              ? "bg-primary text-white"
+                              : "bg-secondary text-muted-foreground"
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-foreground">
+                            {opt.testo_risposta}
                           </p>
+                          {opt.descrizione && (
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {opt.descrizione}
+                            </p>
+                          )}
+                        </div>
+                        {selected && (
+                          <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
                         )}
-                      </div>
-                      {selected && (
-                        <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Nota opzionale per item */}
               <div className="pt-2 border-t border-border">

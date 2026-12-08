@@ -69,7 +69,7 @@ export function ProtocolsView({ isAdmin }: ProtocolsViewProps) {
     if (!renameTarget || !newName.trim()) return;
     setSaving(true);
     try {
-      await autifyApi.renameScale(renameTarget.id, newName.trim());
+      await autifyApi.updateScale({ ...renameTarget, nome: newName.trim() });
       toast.success("Protocollo rinominato.");
       setRenameTarget(null);
       await load();

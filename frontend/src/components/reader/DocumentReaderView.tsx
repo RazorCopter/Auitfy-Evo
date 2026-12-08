@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   ArrowLeft,
   Copy,
@@ -182,7 +184,7 @@ export function DocumentReaderView({
               fontSize: `${fontSize * zoom}px`,
               lineHeight: 1.65,
             }}
-            className={`rounded-2xl border ${style.border} ${style.sheet} ${style.text} p-6 sm:p-10 shadow-sm whitespace-pre-wrap`}
+            className={`rounded-2xl border ${style.border} ${style.sheet} ${style.text} p-6 sm:p-10 shadow-sm`}
           >
             <div className="mb-4 flex items-center justify-between border-b border-current/10 pb-2 text-[11px] opacity-60 font-semibold">
               <span>
@@ -192,7 +194,11 @@ export function DocumentReaderView({
                 Pagina {idx + 1} di {pages.length}
               </span>
             </div>
-            {pageText.trim()}
+            <div className="space-y-3 [&_h1]:text-xl [&_h1]:font-extrabold [&_h2]:text-lg [&_h2]:font-extrabold [&_h2]:mt-5 [&_h3]:text-base [&_h3]:font-bold [&_h3]:mt-4 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-bold [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-current/20 [&_th]:p-2 [&_td]:border [&_td]:border-current/20 [&_td]:p-2">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {pageText.trim()}
+              </ReactMarkdown>
+            </div>
           </article>
         ))}
       </div>

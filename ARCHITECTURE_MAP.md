@@ -1,6 +1,6 @@
 # 🏗️ MAPPA TECNICO-FUNZIONALE: Autify
 
-Single Source of Truth (SSOT) del Progetto — v5.0.0
+Single Source of Truth (SSOT) del Progetto — v5.0.1
 
 > **Aggiornamento v5.0.0 (Autify-Evo — Fork `RazorCopter/Auitfy-Evo.git`):** Rimozione integrale del frontend Flutter (`frontend_admin/` e artefatti Dart) e sostituzione con il nuovo frontend `frontend/` in Next.js + React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui + Bklit UI + Kokonut UI + Motion (static export servito da Nginx Alpine su `:8090`). Tema Chiaro unificato con loghi ufficiali Autify, mascotte Bradipo, watermark 1.5% e video originale nella Login. Backend FastAPI, database `autanalysis` e contratti C1–C8 preservati integralmente. Log operativo: `EVOLUTION_V5_LOG.md`.
 

@@ -13,13 +13,14 @@ import {
 import { motion } from "motion/react";
 import { autifyApi, ApiError } from "@/lib/api";
 import type { DashboardStats, SemanticPatientFilter } from "@/lib/types";
-import { AUTIFY_SPRING, staggerContainerVariants, fadeSlideUpVariants } from "@/lib/motion/presets";
+import { staggerContainerVariants, fadeSlideUpVariants } from "@/lib/motion/presets";
 import { AreaSparkline, LineSparkline } from "@/components/charts/sparkline";
 import { RingChart } from "@/components/charts/ring-chart";
 import { Ring } from "@/components/charts/ring";
 import { RingCenter } from "@/components/charts/ring-center";
 import { AreaChart } from "@/components/charts/area-chart";
 import { Area } from "@/components/charts/area";
+import { ProjectionLine } from "@/components/charts/projection-line";
 import { Grid } from "@/components/charts/grid";
 import { XAxis } from "@/components/charts/x-axis";
 import { ChartTooltip } from "@/components/charts/tooltip";
@@ -84,14 +85,28 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
     if (raw.length === 0) return [];
     return raw.map((item, idx) => {
       const label = String(item.mese ?? item.label ?? `M${idx + 1}`);
-      const parsed = Date.parse(`${label}-01T00:00:00`);
-      const date = Number.isNaN(parsed)
-        ? new Date(Date.now() - (raw.length - idx) * 30 * 86400 * 1000)
-        : new Date(parsed);
-      const value = Number(item.valore ?? item.count ?? 0);
+      const date =
+        typeof item.anno === "number" && typeof item.num_mese === "number"
+          ? new Date(item.anno, item.num_mese - 1, 1)
+          : new Date(Date.now() - (raw.length - idx) * 30 * 86400 * 1000);
+      const value = Number(item.count ?? item.valore ?? 0);
       return { date, label, valutazioni: value };
     });
   }, [stats]);
+
+  const projectionPoints = useMemo(() => {
+    const forecast = stats?.forecast_somministrazioni ?? [];
+    if (trendSeries.length === 0 || forecast.length === 0) return [];
+    const lastActual = trendSeries[trendSeries.length - 1];
+    const future = forecast.map((item, idx) => {
+      const date =
+        typeof item.anno === "number" && typeof item.num_mese === "number"
+          ? new Date(item.anno, item.num_mese - 1, 1)
+          : new Date(lastActual.date.getTime() + (idx + 1) * 30 * 86400 * 1000);
+      return { date, value: Number(item.count ?? item.valore ?? 0) };
+    });
+    return [{ date: lastActual.date, value: lastActual.valutazioni }, ...future];
+  }, [stats, trendSeries]);
 
   const ageBarData = useMemo(() => {
     const fasce = stats?.demographics?.fasce_eta ?? {};
@@ -478,6 +493,13 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
             >
               <Grid horizontal />
               <Area dataKey="valutazioni" stroke="var(--chart-1)" />
+              {projectionPoints.length > 1 && (
+                <ProjectionLine
+                  data={projectionPoints}
+                  stroke="var(--chart-3)"
+                  strokeDasharray="6,4"
+                />
+              )}
               <XAxis />
               <ChartTooltip />
             </AreaChart>
