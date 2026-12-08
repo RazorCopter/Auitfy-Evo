@@ -1,0 +1,188 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ArrowRight, BookOpen, UserCheck } from "lucide-react";
+import { toast } from "sonner";
+import { autifyApi, ApiError } from "@/lib/api";
+import type { Patient, Scale } from "@/lib/types";
+import { StandardWizardView } from "@/components/evaluations/StandardWizardView";
+import { SisWizardView } from "@/components/evaluations/SisWizardView";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+
+interface CompileViewProps {
+  defaultOperator?: string;
+  initialPatient?: Patient | null;
+  initialScaleId?: string | null;
+  onCompleted?: () => void;
+}
+
+function isSisScale(scale: Scale | undefined): boolean {
+  if (!scale) return false;
+  const id = scale.id.toLowerCase();
+  const nome = scale.nome.toLowerCase();
+  return (
+    id.includes("sis") ||
+    nome.includes("sis") ||
+    nome.includes("supports intensity")
+  );
+}
+
+export function CompileView({
+  defaultOperator = "",
+  initialPatient = null,
+  initialScaleId = null,
+  onCompleted,
+}: CompileViewProps) {
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [scales, setScales] = useState<Scale[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [selectedPatientId, setSelectedPatientId] = useState(
+    initialPatient?.id ?? ""
+  );
+  const [selectedScaleId, setSelectedScaleId] = useState(initialScaleId ?? "");
+  const [activeWizard, setActiveWizard] = useState<"none" | "standard" | "sis">(
+    "none"
+  );
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [patRes, scRes] = await Promise.all([
+          autifyApi.getPatients({ page_size: 200, status: "active" }),
+          autifyApi.getScales(),
+        ]);
+        if (active) {
+          setPatients(patRes.items);
+          setScales(scRes);
+        }
+      } catch (err) {
+        toast.error(
+          err instanceof ApiError
+            ? err.message
+            : "Impossibile caricare utenti e scale."
+        );
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedPatient = patients.find((p) => p.id === selectedPatientId) ?? initialPatient;
+  const selectedScale = scales.find((s) => s.id === selectedScaleId);
+
+  if (activeWizard === "standard" && selectedPatient && selectedScaleId) {
+    return (
+      <StandardWizardView
+        patient={selectedPatient}
+        scaleId={selectedScaleId}
+        defaultOperator={defaultOperator}
+        onCancel={() => setActiveWizard("none")}
+        onCompleted={() => {
+          setActiveWizard("none");
+          onCompleted?.();
+        }}
+      />
+    );
+  }
+
+  if (activeWizard === "sis" && selectedPatient && selectedScaleId) {
+    return (
+      <SisWizardView
+        patient={selectedPatient}
+        scaleId={selectedScaleId}
+        defaultOperator={defaultOperator}
+        onCancel={() => setActiveWizard("none")}
+        onCompleted={() => {
+          setActiveWizard("none");
+          onCompleted?.();
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
+      <div className="autify-surface-card p-6 sm:p-10 space-y-6 text-center">
+        <img
+          src="/images/logo_bradipo.png"
+          alt="Autify Mascotte"
+          className="mx-auto h-24 w-auto object-contain"
+        />
+
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+            Nuova Valutazione
+          </h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Seleziona l&apos;utente e la scala di valutazione da compilare
+          </p>
+        </div>
+
+        {loading ? (
+          <p className="py-6 text-sm text-muted-foreground">
+            Caricamento elenchi...
+          </p>
+        ) : (
+          <div className="space-y-4 text-left">
+            <div className="space-y-1.5">
+              <Label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <UserCheck className="h-3.5 w-3.5 text-primary" />
+                Utente
+              </Label>
+              <select
+                value={selectedPatientId}
+                onChange={(e) => setSelectedPatientId(e.target.value)}
+                className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm font-medium"
+              >
+                <option value="">Seleziona un utente attivo...</option>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.cognome} {p.nome} ({p.id})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <BookOpen className="h-3.5 w-3.5 text-primary" />
+                Scala di Valutazione
+              </Label>
+              <select
+                value={selectedScaleId}
+                onChange={(e) => setSelectedScaleId(e.target.value)}
+                className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm font-medium"
+              >
+                <option value="">Seleziona una scala...</option>
+                {scales.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <Button
+              disabled={!selectedPatientId || !selectedScaleId}
+              onClick={() =>
+                setActiveWizard(isSisScale(selectedScale) ? "sis" : "standard")
+              }
+              className="mt-2 h-11 w-full gap-2 rounded-xl font-bold"
+            >
+              Inizia Compilazione
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

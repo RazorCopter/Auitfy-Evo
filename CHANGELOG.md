@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.0.0] - 2026-12-08 (Autify-Evo)
+
+### Added & Changed
+- **Nuovo Frontend Next.js + React 19 + Tailwind CSS v4 + shadcn/ui (`frontend/`)**: sostituzione completa del frontend legacy Flutter Web con export statico servito da Nginx Alpine su `:8090`.
+- **Integrazione Nativa Bklit UI, Kokonut UI e Motion**: grafici interattivi (`Sparkline`, `RingChart`, `AreaChart`, `BarChart`, `RadarChart`), pulsanti protetti `HoldButton` su azioni distruttive/ripristino e micro-animazioni `motion/react` rispettose di `prefers-reduced-motion`.
+- **Tema Chiaro Unificato & Identità Autify**: preservati loghi ufficiali, mascotte Bradipo, watermark 1.5%, video originale nella Login (`background.mp4`), vocabolario esclusivamente educativo (Regola 1) e tutti i contratti backend C1–C8.
+- **Rimozione Integrale Flutter**: eliminati `frontend_admin/`, script `.dart`/Flutter legacy e aggiornati `docker-compose.yml`, `BUILD_VERSIONS.json`, `bump_version.py`, `dev_tools.bat` e `.github/workflows/verify-release.yml`.
+- **Fork Repository**: configurato `origin` verso `https://github.com/RazorCopter/Auitfy-Evo.git`.
+
 ## [Unreleased]
 
 ### Added

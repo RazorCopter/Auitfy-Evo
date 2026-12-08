@@ -1,0 +1,217 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { autifyApi, onUnauthorized } from "@/lib/api";
+import { clearAuthSession, getAuthSession } from "@/lib/auth/session";
+import type {
+  AINotification,
+  AuthSession,
+  LicenseStatus,
+  Patient,
+  SemanticPatientFilter,
+} from "@/lib/types";
+import { AppShell, type AppTabId } from "@/components/shell/AppShell";
+import { LoginView } from "@/components/auth/LoginView";
+import { LicenseView } from "@/components/license/LicenseView";
+import { DashboardView } from "@/components/dashboard/DashboardView";
+import { CompileView } from "@/components/evaluations/CompileView";
+import { UsersView } from "@/components/users/UsersView";
+import { MultidimensionalView } from "@/components/multidimensional/MultidimensionalView";
+import { ProtocolsView } from "@/components/protocols/ProtocolsView";
+import { AuditLogView } from "@/components/audit/AuditLogView";
+import { SettingsView } from "@/components/settings/SettingsView";
+import { Loader2 } from "lucide-react";
+
+export default function HomePage() {
+  const [booting, setBooting] = useState(true);
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(
+    null
+  );
+  const [licenseUnavailable, setLicenseUnavailable] = useState(false);
+  const [activeTab, setActiveTab] = useState<AppTabId>("dashboard");
+
+  // Cross-tab context
+  const [patientSearchFilter, setPatientSearchFilter] = useState<string | null>(
+    null
+  );
+  const [patientSemanticFilter, setPatientSemanticFilter] =
+    useState<SemanticPatientFilter | null>(null);
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [compileInitialPatient, setCompileInitialPatient] =
+    useState<Patient | null>(null);
+  const [compileInitialScaleId, setCompileInitialScaleId] = useState<
+    string | null
+  >(null);
+
+  const [notifications, setNotifications] = useState<AINotification[]>([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+
+  const checkLicense = useCallback(async () => {
+    try {
+      const status = await autifyApi.getLicenseStatus();
+      setLicenseStatus(status);
+      setLicenseUnavailable(false);
+    } catch {
+      setLicenseStatus({ valid: false });
+      setLicenseUnavailable(true);
+    }
+  }, []);
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const [list, countRes] = await Promise.all([
+        autifyApi.getNotifications(),
+        autifyApi.getUnreadNotificationCount(),
+      ]);
+      setNotifications(list);
+      setUnreadNotifications(countRes.unread_count ?? 0);
+    } catch {
+      // silent polling
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsub = onUnauthorized(() => {
+      setSession(null);
+      setLicenseStatus(null);
+    });
+
+    const init = async () => {
+      const current = getAuthSession();
+      if (!current || current.must_change_password) {
+        setSession(null);
+        setBooting(false);
+        return;
+      }
+      setSession(current);
+      await checkLicense();
+      await refreshNotifications();
+      setBooting(false);
+    };
+
+    init();
+    return unsub;
+  }, [checkLicense, refreshNotifications]);
+
+  useEffect(() => {
+    if (!session || !licenseStatus?.valid) return;
+    const timer = setInterval(refreshNotifications, 15_000);
+    return () => clearInterval(timer);
+  }, [session, licenseStatus?.valid, refreshNotifications]);
+
+  const handleAuthenticated = async (newSession: AuthSession) => {
+    setSession(newSession);
+    setBooting(true);
+    await checkLicense();
+    await refreshNotifications();
+    setBooting(false);
+  };
+
+  const handleLogout = () => {
+    clearAuthSession();
+    setSession(null);
+    setLicenseStatus(null);
+    setSelectedPatient(null);
+  };
+
+  if (booting) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <LoginView onAuthenticated={handleAuthenticated} />;
+  }
+
+  if (!licenseStatus?.valid) {
+    return (
+      <LicenseView
+        blocking
+        isAdmin={session.role === "admin"}
+        initialConnectionError={licenseUnavailable}
+        onActivated={checkLicense}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  const isAdmin = session.role === "admin";
+
+  return (
+    <AppShell
+      session={session}
+      activeTab={activeTab}
+      onTabChange={(tab) => {
+        setSelectedPatient(null);
+        if (tab !== "compile") {
+          setCompileInitialPatient(null);
+          setCompileInitialScaleId(null);
+        }
+        setActiveTab(tab);
+      }}
+      onLogout={handleLogout}
+      notifications={notifications}
+      unreadNotifications={unreadNotifications}
+      onRefreshNotifications={refreshNotifications}
+      onSelectNotificationPatient={(name) => {
+        setSelectedPatient(null);
+        setPatientSearchFilter(name);
+        setPatientSemanticFilter(null);
+        setActiveTab("users");
+      }}
+    >
+      {activeTab === "dashboard" && (
+        <DashboardView
+          onNavigateToUsers={(opts) => {
+            setSelectedPatient(null);
+            setPatientSearchFilter(opts?.search ?? null);
+            setPatientSemanticFilter(opts?.filter ?? null);
+            setActiveTab("users");
+          }}
+        />
+      )}
+
+      {activeTab === "compile" && (
+        <CompileView
+          defaultOperator={session.username}
+          initialPatient={compileInitialPatient}
+          initialScaleId={compileInitialScaleId}
+          onCompleted={() => {
+            setCompileInitialPatient(null);
+            setCompileInitialScaleId(null);
+            setActiveTab("users");
+          }}
+        />
+      )}
+
+      {activeTab === "users" &&
+        (selectedPatient ? (
+          <MultidimensionalView
+            patient={selectedPatient}
+            isAdmin={isAdmin}
+            onBack={() => setSelectedPatient(null)}
+          />
+        ) : (
+          <UsersView
+            isAdmin={isAdmin}
+            initialSearch={patientSearchFilter}
+            initialSemanticFilter={patientSemanticFilter}
+            onOpenMultidimensional={(pat) => setSelectedPatient(pat)}
+            onStartEvaluation={(pat, scaleId) => {
+              setCompileInitialPatient(pat);
+              setCompileInitialScaleId(scaleId ?? null);
+              setActiveTab("compile");
+            }}
+          />
+        ))}
+
+      {activeTab === "protocols" && <ProtocolsView isAdmin={isAdmin} />}
+      {activeTab === "audit" && <AuditLogView />}
+      {activeTab === "settings" && <SettingsView isAdmin={isAdmin} />}
+    </AppShell>
+  );
+}

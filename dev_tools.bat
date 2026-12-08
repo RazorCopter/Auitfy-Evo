@@ -1,97 +1,23 @@
 @echo off
-title Autify Dev Tools
-color 0B
-
+title Autify-Evo Dev Tools v5.0.0
 :menu
 cls
-echo ========================================================
-echo               Autify Dev Tools Menu
-echo ========================================================
-echo.
-echo  [1] Avvia Backend (Docker Compose Up)
-echo  [2] Ferma Backend (Docker Compose Down)
-echo  [3] Ricostruisci Backend (Docker Compose Build)
-echo.
-echo  [4] Avvia Frontend (Flutter su Chrome)
-echo  [5] Genera Frontend (Flutter APK)
-echo.
-echo  [6] Push modifiche su GitHub (Git Add, Commit, Push)
-echo.
+echo ==========================================
+echo        AUTIFY-EVO DEV TOOLS v5.0.0
+echo ==========================================
+echo  [1] Avvia Stack Completo (Docker Compose)
+echo  [2] Ferma Stack (Docker Compose Down)
+echo  [3] Avvia Backend Locale (FastAPI)
+echo  [4] Avvia Frontend Locale (Next.js Dev)
+echo  [5] Build Frontend Static Export (Next.js)
 echo  [0] Esci
-echo.
-echo ========================================================
-set /p choice="Scegli un'opzione [0-6]: "
+echo ==========================================
+set /p choice="Scegli un'opzione: "
 
-if "%choice%"=="1" goto start_backend
-if "%choice%"=="2" goto stop_backend
-if "%choice%"=="3" goto build_backend
-if "%choice%"=="4" goto start_flutter
-if "%choice%"=="5" goto build_apk
-if "%choice%"=="6" goto git_push
-if "%choice%"=="0" goto exit
-
-echo Scelta non valida, riprova.
-pause
+if "%choice%"=="1" docker compose up --build -d & pause & goto menu
+if "%choice%"=="2" docker compose down & pause & goto menu
+if "%choice%"=="3" cd backend && uvicorn app.main:app --reload --port 8000 & cd .. & pause & goto menu
+if "%choice%"=="4" cd frontend && npm run dev & cd .. & pause & goto menu
+if "%choice%"=="5" cd frontend && npm run build & cd .. & pause & goto menu
+if "%choice%"=="0" exit
 goto menu
-
-:start_backend
-echo Avvio dei container Docker...
-docker-compose up -d
-pause
-goto menu
-
-:stop_backend
-echo Chiusura dei container Docker...
-docker-compose down
-pause
-goto menu
-
-:build_backend
-echo Ricostruzione dell'immagine Docker backend...
-docker-compose up -d --build
-pause
-goto menu
-
-:start_flutter
-echo Avvio del frontend su Chrome...
-cd frontend
-:: Uso il percorso assoluto che mi hai fornito
-"C:\Users\gianvito.bleve\OneDrive - Banca Mediolanum SPA\Documenti\Programmi\flutter\bin\flutter.bat" run -d chrome
-cd ..
-pause
-goto menu
-
-:build_apk
-echo Generazione APK in corso...
-cd frontend
-"C:\Users\gianvito.bleve\OneDrive - Banca Mediolanum SPA\Documenti\Programmi\flutter\bin\flutter.bat" build apk
-cd ..
-pause
-goto menu
-
-:git_push
-echo.
-:: 1. Pulisco la variabile per evitare memorie da esecuzioni precedenti
-set "commit_msg=" 
-
-:: 2. Chiedo l'input all'utente in modo sicuro
-set /p "commit_msg=Inserisci il messaggio di commit (invio per default): "
-
-:: 3. Se l'utente preme solo invio, assegno "Update" senza usare doppie virgolette problematiche
-if not defined commit_msg set "commit_msg=Update"
-
-echo.
-echo Preparazione del commit...
-git add .
-git commit -m "%commit_msg%"
-
-:: 4. Il parametro -u (upstream) crea e mantiene automaticamente il ponte verso GitHub
-git push -u origin main
-
-echo.
-echo Push completato con successo!
-pause
-goto menu
-
-:exit
-exit

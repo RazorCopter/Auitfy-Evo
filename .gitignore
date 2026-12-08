@@ -1,14 +1,13 @@
-# Flutter/Dart
-.dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
-.packages
+# Next.js / Node / TypeScript
+node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+.env*.local
 *.log
-pubspec.lock
 
 # Build outputs - NON committare, vengono generati dal Dockerfile
 **/build/
-**/.dart_tool/
 
 # IDE
 .idea/
@@ -26,27 +25,15 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .env
-
-# Node
-node_modules/
+.venv/
 
 # Local runtime auth credentials and connection logs
 backend/app/auth_config.json
 backend/app/viewer_logs.json
 
-# SDK binaries usati dal Dockerfile - troppo pesanti per GitHub (>100MB)
-flutter.zip
-dart.zip
-dart-sdk.zip
-dart-sdk-extracted/
-flutter-sdk/
-
 # Antigravity CLI
 .antigravitycli/
 .roo/
-
-# Image backups
-frontend_admin/assets/images_raw_backup/
 
 # Runtime deployment secrets (C7)
 /secrets/

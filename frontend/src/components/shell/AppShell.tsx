@@ -1,0 +1,422 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import {
+  LayoutDashboard,
+  FileEdit,
+  Users,
+  BookOpen,
+  History,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  Eye,
+} from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import type { AINotification, AuthSession } from "@/lib/types";
+import { APP_VERSION } from "@/lib/version";
+import { AUTIFY_SPRING } from "@/lib/motion/presets";
+import { ConnectionStatusIndicator } from "@/components/shell/ConnectionStatusIndicator";
+import { NotificationBell } from "@/components/shell/NotificationBell";
+import { AboutTermsDialog } from "@/components/shell/AboutTermsDialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export type AppTabId =
+  | "dashboard"
+  | "compile"
+  | "users"
+  | "protocols"
+  | "audit"
+  | "settings";
+
+interface NavItemConfig {
+  id: AppTabId;
+  label: string;
+  icon: typeof LayoutDashboard;
+  accentHex: string;
+  softBgClass: string;
+  textClass: string;
+}
+
+const NAV_ITEMS: NavItemConfig[] = [
+  {
+    id: "dashboard",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    accentHex: "#3B63F6",
+    softBgClass: "bg-blue-500/10",
+    textClass: "text-blue-600",
+  },
+  {
+    id: "compile",
+    label: "Compila",
+    icon: FileEdit,
+    accentHex: "#F59E0B",
+    softBgClass: "bg-amber-500/10",
+    textClass: "text-amber-600",
+  },
+  {
+    id: "users",
+    label: "Utenza",
+    icon: Users,
+    accentHex: "#10B981",
+    softBgClass: "bg-emerald-500/10",
+    textClass: "text-emerald-600",
+  },
+  {
+    id: "protocols",
+    label: "Protocolli",
+    icon: BookOpen,
+    accentHex: "#8B5CF6",
+    softBgClass: "bg-violet-500/10",
+    textClass: "text-violet-600",
+  },
+  {
+    id: "audit",
+    label: "Registro",
+    icon: History,
+    accentHex: "#3B63F6",
+    softBgClass: "bg-blue-500/10",
+    textClass: "text-blue-600",
+  },
+  {
+    id: "settings",
+    label: "Impostazioni",
+    icon: Settings,
+    accentHex: "#F59E0B",
+    softBgClass: "bg-amber-500/10",
+    textClass: "text-amber-600",
+  },
+];
+
+interface AppShellProps {
+  session: AuthSession;
+  activeTab: AppTabId;
+  onTabChange: (tab: AppTabId) => void;
+  onLogout: () => void;
+  notifications: AINotification[];
+  unreadNotifications: number;
+  onRefreshNotifications: () => Promise<void>;
+  onSelectNotificationPatient: (patientName: string) => void;
+  children: ReactNode;
+}
+
+export function AppShell({
+  session,
+  activeTab,
+  onTabChange,
+  onLogout,
+  notifications,
+  unreadNotifications,
+  onRefreshNotifications,
+  onSelectNotificationPatient,
+  children,
+}: AppShellProps) {
+  const [expanded, setExpanded] = useState(true);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const prefersReduced = useReducedMotion();
+
+  const currentNav =
+    NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
+
+  const isAdmin = session.role === "admin";
+
+  const roleBadge = (compact: boolean) => (
+    <div
+      className={cn(
+        "flex items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold",
+        isAdmin
+          ? "border-blue-200 bg-blue-50 text-blue-700"
+          : "border-slate-200 bg-slate-100 text-slate-700"
+      )}
+    >
+      {isAdmin ? (
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+      ) : (
+        <Eye className="h-3.5 w-3.5 shrink-0" />
+      )}
+      {!compact && (
+        <span className="truncate">
+          {session.username} · {isAdmin ? "Admin" : "Viewer"}
+        </span>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen w-full bg-background text-foreground">
+      {/* Desktop Sidebar */}
+      <motion.aside
+        animate={{ width: expanded ? 224 : 76 }}
+        transition={prefersReduced ? { duration: 0.1 } : AUTIFY_SPRING}
+        className="hidden md:flex shrink-0 flex-col border-r border-border bg-card z-20"
+      >
+        <div className="flex items-center justify-center px-3 pt-5 pb-4">
+          <img
+            src="/images/logo_autify_int.png"
+            alt="Autify"
+            className={cn(
+              "w-auto object-contain transition-all duration-200",
+              expanded ? "h-20" : "h-10"
+            )}
+          />
+        </div>
+
+        <div className="mx-3 h-px bg-border" />
+
+        <nav className="flex-1 space-y-1 px-2.5 py-3 overflow-y-auto">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            const button = (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onTabChange(item.id)}
+                className={cn(
+                  "relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                  expanded ? "justify-start" : "justify-center",
+                  active
+                    ? cn("font-bold", item.textClass)
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="sidebar-active-pill"
+                    transition={
+                      prefersReduced ? { duration: 0.1 } : AUTIFY_SPRING
+                    }
+                    className={cn(
+                      "absolute inset-0 rounded-xl",
+                      item.softBgClass
+                    )}
+                  />
+                )}
+                <Icon className="relative z-10 h-5 w-5 shrink-0" />
+                {expanded && (
+                  <span className="relative z-10 truncate">{item.label}</span>
+                )}
+              </button>
+            );
+
+            if (!expanded) {
+              return (
+                <Tooltip key={item.id}>
+                  <TooltipTrigger asChild>{button}</TooltipTrigger>
+                  <TooltipContent side="right">{item.label}</TooltipContent>
+                </Tooltip>
+              );
+            }
+            return button;
+          })}
+        </nav>
+
+        <div className="px-3 pb-2 flex justify-end">
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-label={expanded ? "Riduci menu" : "Espandi menu"}
+            title={expanded ? "Riduci menu" : "Espandi menu"}
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+          >
+            {expanded ? (
+              <ChevronLeft className="h-4 w-4" />
+            ) : (
+              <ChevronRight className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+
+        <div className="mx-3 h-px bg-border" />
+
+        <div className="space-y-2.5 p-3">
+          {roleBadge(!expanded)}
+          <ConnectionStatusIndicator compact={!expanded} />
+          <div className="flex flex-col items-center gap-1">
+            <span className="text-[10px] font-medium text-muted-foreground/70">
+              v{APP_VERSION}
+            </span>
+            {expanded && (
+              <button
+                type="button"
+                onClick={() => setAboutOpen(true)}
+                className="text-xs font-semibold text-primary/90 hover:underline"
+              >
+                About &amp; Termini
+              </button>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onLogout}
+            className={cn(
+              "w-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700",
+              !expanded && "px-0"
+            )}
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+            {expanded && <span className="ml-2 font-semibold">Esci</span>}
+          </Button>
+        </div>
+      </motion.aside>
+
+      {/* Main Column */}
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* Mobile Header */}
+        <header className="flex md:hidden items-center justify-between border-b border-border bg-card px-4 py-2.5 z-20">
+          <Sheet open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Apri menu">
+                <Menu className="h-5 w-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-72 bg-card p-0">
+              <SheetHeader className="border-b border-border p-5">
+                <SheetTitle className="flex justify-center">
+                  <img
+                    src="/images/logo_autify_int.png"
+                    alt="Autify"
+                    className="h-16 w-auto object-contain"
+                  />
+                </SheetTitle>
+              </SheetHeader>
+              <div className="flex flex-col gap-1 p-3">
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onTabChange(item.id);
+                        setMobileDrawerOpen(false);
+                      }}
+                      className={cn(
+                        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium",
+                        active
+                          ? cn("font-bold", item.softBgClass, item.textClass)
+                          : "text-muted-foreground hover:bg-secondary"
+                      )}
+                    >
+                      <Icon className="h-5 w-5" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-auto space-y-3 border-t border-border p-4">
+                {roleBadge(false)}
+                <ConnectionStatusIndicator />
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>v{APP_VERSION}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileDrawerOpen(false);
+                      setAboutOpen(true);
+                    }}
+                    className="font-semibold text-primary hover:underline"
+                  >
+                    About &amp; Termini
+                  </button>
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={onLogout}
+                  className="w-full border-red-200 text-red-600 hover:bg-red-50"
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Esci
+                </Button>
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          <span className="text-base font-extrabold text-foreground">
+            {currentNav.label}
+          </span>
+
+          <NotificationBell
+            notifications={notifications}
+            unreadCount={unreadNotifications}
+            onRefresh={onRefreshNotifications}
+            onSelectPatient={onSelectNotificationPatient}
+          />
+        </header>
+
+        {/* Desktop Floating Top Utility Bar */}
+        <div className="hidden md:flex items-center justify-end gap-3 px-6 pt-4 pb-0 z-10">
+          <NotificationBell
+            notifications={notifications}
+            unreadCount={unreadNotifications}
+            onRefresh={onRefreshNotifications}
+            onSelectPatient={onSelectNotificationPatient}
+          />
+        </div>
+
+        {/* Main Scrollable Content */}
+        <main className="relative flex-1 overflow-y-auto pb-20 md:pb-6">
+          {children}
+        </main>
+
+        {/* Watermark Bradipo HD post-login (1.5% opacity) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center overflow-hidden opacity-[0.015]"
+        >
+          <img
+            src="/images/bradipo_hd_BG.png"
+            alt=""
+            className="h-full w-full object-cover"
+          />
+        </div>
+
+        {/* Mobile Bottom Navigation */}
+        <nav className="fixed bottom-0 left-0 right-0 z-20 flex md:hidden items-center justify-around border-t border-border bg-card py-1.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onTabChange(item.id)}
+                className={cn(
+                  "flex flex-col items-center gap-0.5 px-2 py-1 text-[10px]",
+                  active
+                    ? cn("font-bold", item.textClass)
+                    : "text-muted-foreground"
+                )}
+              >
+                <Icon className="h-5 w-5" />
+                <span className="truncate max-w-[54px]">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      <AboutTermsDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+    </div>
+  );
+}

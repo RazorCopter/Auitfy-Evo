@@ -1,0 +1,99 @@
+export interface SISItemResponse {
+  F: number;
+  D: number;
+  T: number;
+}
+
+export type AnswerScore = number | SISItemResponse | Record<string, unknown>;
+
+export interface Answer {
+  codice_domanda: string;
+  punteggio: AnswerScore;
+  nota?: string | null;
+}
+
+export interface Evaluation {
+  id_valutazione: string;
+  id_paziente: string;
+  anno: number;
+  id_scala: string;
+  data_compilazione: string;
+  nome_operatore?: string;
+  nome_intervistato?: string | null;
+  demographics?: Record<string, unknown> | null;
+  snapshot_scala?: Record<string, unknown> | null;
+  risposte: Answer[];
+}
+
+export interface DomainScore {
+  codice: string;
+  etichetta: string;
+  punteggio_totale: number;
+  num_domande: number;
+}
+
+export interface AggregatedEvaluation {
+  snapshot_scala?: Record<string, unknown> | null;
+  id_valutazione: string;
+  id_paziente: string;
+  id_scala: string;
+  anno: number;
+  data_compilazione: string;
+  nome_operatore: string;
+  nome_intervistato?: string | null;
+  demographics?: Record<string, unknown> | null;
+  domini: DomainScore[];
+  risposte: Answer[];
+}
+
+export interface EvaluationUpdateRequest {
+  risposte: Answer[];
+  nome_operatore?: string | null;
+  nome_intervistato?: string | null;
+  demographics?: Record<string, unknown> | null;
+}
+
+export interface PsychometricDomainResult {
+  codice: string;
+  etichetta: string;
+  punteggio_grezzo: number;
+  punteggio_standard?: number | null;
+  percentile?: number | null;
+  punteggio_massimo?: number | null;
+  percentuale?: number | null;
+  num_domande?: number;
+  livello?: string | null;
+}
+
+export interface SISSezione3Detail {
+  alert: boolean;
+  count_parziale: number;
+  count_estensivo: number;
+  totale: number;
+  items_segnalati: Record<string, unknown>[];
+}
+
+export interface SISSupplementaryResult {
+  sezione_2_top4: Record<string, unknown>[];
+  alert_medico: boolean;
+  alert_comportamentale: boolean;
+  dettaglio_medico: SISSezione3Detail;
+  dettaglio_comportamentale: SISSezione3Detail;
+}
+
+export interface PsychometricAnalysis {
+  id_valutazione: string;
+  id_scala: string;
+  scala_nome?: string | null;
+  anno?: number;
+  data_compilazione?: string;
+  indice_qv?: number | null;
+  percentile?: number | null;
+  fascia_qv?: string | null;
+  indice_bisogni_sostegno?: number | null;
+  percentile_sis?: number | null;
+  livello_sis?: string | null;
+  domini: PsychometricDomainResult[];
+  sis_supplementare?: SISSupplementaryResult | null;
+  [key: string]: unknown;
+}

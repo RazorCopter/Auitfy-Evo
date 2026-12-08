@@ -1,6 +1,8 @@
 # 🏗️ MAPPA TECNICO-FUNZIONALE: Autify
 
-Single Source of Truth (SSOT) del Progetto — v4.0.9
+Single Source of Truth (SSOT) del Progetto — v5.0.0
+
+> **Aggiornamento v5.0.0 (Autify-Evo — Fork `RazorCopter/Auitfy-Evo.git`):** Rimozione integrale del frontend Flutter (`frontend_admin/` e artefatti Dart) e sostituzione con il nuovo frontend `frontend/` in Next.js + React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui + Bklit UI + Kokonut UI + Motion (static export servito da Nginx Alpine su `:8090`). Tema Chiaro unificato con loghi ufficiali Autify, mascotte Bradipo, watermark 1.5% e video originale nella Login. Backend FastAPI, database `autanalysis` e contratti C1–C8 preservati integralmente. Log operativo: `EVOLUTION_V5_LOG.md`.
 
 > **Aggiornamento C8, locale4.0.9:** audit.py con eventi/versione/correlazione, audit atomico sulle mutazioni principali e degraded esplicito per post-azione; registro admin. pdf_service.py centralizza escape e rendering limitato, Figure locali, snapshot unico per domande. Licenze singleton/CAS/singleflight per processo, forza remoto admin, recupero backup anche a licenza scaduta e trial originario. Readiness DB/replica; manifest backend con hash e immagini per digest, Flutterlock enforce, CI manuale e override rilascio. Nessuna nuova collection. RELEASE_OPERATIONS.md,40 casi C8 in test.md (totale220), checkpoint15 file.md. Nessun test/render/install/build/CI/deploy eseguito; C7 operativo e suite browser restano aperti.
 

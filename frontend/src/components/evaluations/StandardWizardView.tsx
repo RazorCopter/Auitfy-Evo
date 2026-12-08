@@ -1,0 +1,536 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Keyboard,
+  MessageSquarePlus,
+  Save,
+} from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { toast } from "sonner";
+import { autifyApi, ApiError } from "@/lib/api";
+import type { Answer, Patient, Scale, ScaleQuestion } from "@/lib/types";
+import { AUTIFY_SPRING } from "@/lib/motion/presets";
+import {
+  DemographicsForm,
+  type DemographicsData,
+} from "@/components/evaluations/DemographicsForm";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+
+interface FlatQuestion {
+  sectionTitle: string;
+  question: ScaleQuestion;
+  key: string;
+}
+
+interface StandardWizardViewProps {
+  patient: Patient;
+  scaleId: string;
+  defaultOperator?: string;
+  onCancel: () => void;
+  onCompleted: () => void;
+}
+
+export function StandardWizardView({
+  patient,
+  scaleId,
+  defaultOperator = "",
+  onCancel,
+  onCompleted,
+}: StandardWizardViewProps) {
+  const [scale, setScale] = useState<Scale | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Preliminary & Demographics
+  const [phase, setPhase] = useState<"preliminary" | "demographics" | "questions">(
+    "preliminary"
+  );
+  const [compileDate, setCompileDate] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [operatorName, setOperatorName] = useState(defaultOperator);
+  const [intervieweeName, setIntervieweeName] = useState("");
+  const [demographics, setDemographics] = useState<DemographicsData>({});
+
+  // Questions state
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [noteOpen, setNoteOpen] = useState(false);
+
+  const prefersReduced = useReducedMotion();
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const s = await autifyApi.getClientScale(scaleId);
+        if (active) setScale(s);
+      } catch (err) {
+        toast.error(
+          err instanceof ApiError
+            ? err.message
+            : "Impossibile caricare la scala selezionata."
+        );
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [scaleId]);
+
+  const isSanMartin = useMemo(() => {
+    const idNorm = scaleId.toLowerCase();
+    const nameNorm = (scale?.nome ?? "").toLowerCase();
+    return (
+      idNorm.includes("martin") ||
+      idNorm.includes("san") ||
+      nameNorm.includes("martin")
+    );
+  }, [scaleId, scale?.nome]);
+
+  const flatQuestions = useMemo<FlatQuestion[]>(() => {
+    if (!scale) return [];
+    const list: FlatQuestion[] = [];
+    for (const sec of scale.sezioni) {
+      for (const q of sec.domande) {
+        list.push({
+          sectionTitle: sec.titolo_sezione,
+          question: q,
+          key: q.codice || q.id_domanda,
+        });
+      }
+    }
+    return list;
+  }, [scale]);
+
+  const currentItem = flatQuestions[currentIndex];
+  const answeredCount = Object.keys(answers).length;
+  const progressPct =
+    flatQuestions.length > 0
+      ? Math.round((answeredCount / flatQuestions.length) * 100)
+      : 0;
+
+  const goToIndex = useCallback(
+    (next: number) => {
+      if (next < 0 || next >= flatQuestions.length) return;
+      setDirection(next >= currentIndex ? 1 : -1);
+      setCurrentIndex(next);
+      const nextKey = flatQuestions[next]?.key ?? "";
+      setNoteOpen(Boolean(notes[nextKey]?.trim()));
+    },
+    [currentIndex, flatQuestions, notes]
+  );
+
+  const selectOption = useCallback(
+    (score: number) => {
+      if (!currentItem) return;
+      setAnswers((prev) => ({ ...prev, [currentItem.key]: score }));
+      if (currentIndex < flatQuestions.length - 1) {
+        setTimeout(() => goToIndex(currentIndex + 1), 110);
+      }
+    },
+    [currentItem, currentIndex, flatQuestions.length, goToIndex]
+  );
+
+  // Scorciatoie tastiera 1..9 e Frecce Sinistra/Destra
+  useEffect(() => {
+    if (phase !== "questions" || !currentItem) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        return;
+      }
+
+      if (e.key >= "1" && e.key <= "9") {
+        const idx = Number(e.key) - 1;
+        const opt = currentItem.question.opzioni[idx];
+        if (opt) {
+          e.preventDefault();
+          selectOption(opt.punteggio);
+        }
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goToIndex(currentIndex + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goToIndex(currentIndex - 1);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [phase, currentItem, currentIndex, goToIndex, selectOption]);
+
+  const handleSubmit = async () => {
+    if (!scale) return;
+    if (answeredCount < flatQuestions.length) {
+      toast.warning(
+        `Completa tutte le domande prima di salvare (${answeredCount}/${flatQuestions.length}).`
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const risposte: Answer[] = flatQuestions.map((item) => ({
+        codice_domanda: item.key,
+        punteggio: answers[item.key],
+        nota: notes[item.key]?.trim() ? notes[item.key].trim() : null,
+      }));
+
+      const parsedDate = new Date(`${compileDate}T12:00:00Z`);
+      const anno = Number.isNaN(parsedDate.getTime())
+        ? new Date().getFullYear()
+        : parsedDate.getUTCFullYear();
+
+      await autifyApi.submitEvaluation({
+        id_paziente: patient.id,
+        id_scala: scale.id,
+        anno,
+        data_compilazione: parsedDate.toISOString(),
+        nome_operatore: operatorName.trim(),
+        nome_intervistato: intervieweeName.trim() || null,
+        demographics: isSanMartin ? demographics : null,
+        risposte,
+      });
+
+      toast.success("Valutazione salvata correttamente!");
+      onCompleted();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Errore durante il salvataggio della valutazione."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-3xl p-8 text-center text-sm text-muted-foreground">
+        Caricamento protocollo di valutazione...
+      </div>
+    );
+  }
+
+  if (!scale) {
+    return (
+      <div className="mx-auto max-w-xl p-8 text-center space-y-4">
+        <p className="text-sm text-muted-foreground">Scala non disponibile.</p>
+        <Button onClick={onCancel} variant="outline" className="rounded-xl">
+          Torna alla selezione
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5 px-4 py-4 sm:px-6">
+      {/* Header Wizard */}
+      <div className="autify-surface-card flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onCancel}
+            className="gap-1.5 rounded-xl"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Indietro
+          </Button>
+          <div>
+            <h1 className="text-base font-extrabold text-foreground">
+              {scale.nome}
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Utente: <strong className="text-foreground">{patient.nome} {patient.cognome}</strong>
+            </p>
+          </div>
+        </div>
+        {phase === "questions" && (
+          <div className="flex items-center gap-3 min-w-[200px]">
+            <div className="flex-1">
+              <div className="flex justify-between text-[11px] font-semibold text-muted-foreground mb-1">
+                <span>
+                  Domanda {currentIndex + 1}/{flatQuestions.length}
+                </span>
+                <span>{progressPct}%</span>
+              </div>
+              <Progress value={progressPct} className="h-2" />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Phase 1: Preliminary */}
+      {phase === "preliminary" && (
+        <div className="autify-surface-card p-6 sm:p-8 space-y-6">
+          <div>
+            <h2 className="text-lg font-extrabold text-foreground">
+              Dati Preliminari della Compilazione
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Inserisci la data, il nome dell&apos;educatore compilatore e
+              l&apos;eventuale informatore.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="wiz-date">Data compilazione</Label>
+              <Input
+                id="wiz-date"
+                type="date"
+                value={compileDate}
+                onChange={(e) => setCompileDate(e.target.value)}
+                className="rounded-xl"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wiz-op">Educatore / Operatore</Label>
+              <Input
+                id="wiz-op"
+                value={operatorName}
+                onChange={(e) => setOperatorName(e.target.value)}
+                placeholder="Nome compilatore"
+                className="rounded-xl"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wiz-int">Intervistato / Informatore</Label>
+              <Input
+                id="wiz-int"
+                value={intervieweeName}
+                onChange={(e) => setIntervieweeName(e.target.value)}
+                placeholder="Opzionale"
+                className="rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              onClick={() =>
+                setPhase(isSanMartin ? "demographics" : "questions")
+              }
+              className="gap-2 rounded-xl font-bold"
+            >
+              Prosegui
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Phase 2: Demographics (solo San Martín) */}
+      {phase === "demographics" && (
+        <div className="autify-surface-card p-6 sm:p-8 space-y-6">
+          <div>
+            <h2 className="text-lg font-extrabold text-foreground">
+              Profilo Socio-Demografico (Scala San Martín)
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Informazioni di contesto associate alla compilazione.
+            </p>
+          </div>
+
+          <DemographicsForm value={demographics} onChange={setDemographics} />
+
+          <div className="flex justify-between">
+            <Button
+              variant="outline"
+              onClick={() => setPhase("preliminary")}
+              className="rounded-xl"
+            >
+              Indietro
+            </Button>
+            <Button
+              onClick={() => setPhase("questions")}
+              className="gap-2 rounded-xl font-bold"
+            >
+              Inizia Domande
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Phase 3: Questions */}
+      {phase === "questions" && currentItem && (
+        <div className="space-y-4">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentItem.key}
+              initial={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { opacity: 0, x: direction * 24 }
+              }
+              animate={{ opacity: 1, x: 0 }}
+              exit={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { opacity: 0, x: direction * -24 }
+              }
+              transition={AUTIFY_SPRING}
+              className="autify-surface-card p-6 sm:p-8 space-y-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Badge variant="secondary" className="font-bold text-primary">
+                  {currentItem.sectionTitle}
+                </Badge>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                  <Keyboard className="h-3.5 w-3.5" />
+                  Tasti 1–{currentItem.question.opzioni.length} per rispondere ·
+                  Frecce per scorrere
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <h2 className="text-lg sm:text-xl font-extrabold text-foreground leading-snug">
+                  {currentItem.question.codice && (
+                    <span className="mr-2 text-primary">
+                      {currentItem.question.codice}.
+                    </span>
+                  )}
+                  {currentItem.question.testo_domanda}
+                </h2>
+                {currentItem.question.note && (
+                  <p className="rounded-xl bg-secondary/60 px-3.5 py-2 text-xs text-muted-foreground">
+                    {currentItem.question.note}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {currentItem.question.opzioni.map((opt, idx) => {
+                  const selected = answers[currentItem.key] === opt.punteggio;
+                  return (
+                    <button
+                      key={`${opt.punteggio}-${idx}`}
+                      type="button"
+                      onClick={() => selectOption(opt.punteggio)}
+                      className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all ${
+                        selected
+                          ? "border-primary bg-primary/10 shadow-xs ring-2 ring-primary/20"
+                          : "border-border bg-card hover:border-primary/40 hover:bg-secondary/50"
+                      }`}
+                    >
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
+                          selected
+                            ? "bg-primary text-white"
+                            : "bg-secondary text-muted-foreground"
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-foreground">
+                          {opt.testo_risposta}
+                        </p>
+                        {opt.descrizione && (
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {opt.descrizione}
+                          </p>
+                        )}
+                      </div>
+                      {selected && (
+                        <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Nota opzionale per item */}
+              <div className="pt-2 border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => setNoteOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5" />
+                  {noteOpen ? "Nascondi nota item" : "Aggiungi nota educativa"}
+                </button>
+                {noteOpen && (
+                  <Textarea
+                    value={notes[currentItem.key] ?? ""}
+                    onChange={(e) =>
+                      setNotes((prev) => ({
+                        ...prev,
+                        [currentItem.key]: e.target.value,
+                      }))
+                    }
+                    placeholder="Annotazioni osservative su questo item..."
+                    className="mt-2 rounded-xl"
+                    rows={2}
+                  />
+                )}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+
+          {/* Footer Navigazione */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button
+              variant="outline"
+              disabled={currentIndex === 0}
+              onClick={() => goToIndex(currentIndex - 1)}
+              className="gap-1.5 rounded-xl bg-card"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Precedente
+            </Button>
+
+            <div className="flex items-center gap-2">
+              {currentIndex < flatQuestions.length - 1 ? (
+                <Button
+                  onClick={() => goToIndex(currentIndex + 1)}
+                  className="gap-1.5 rounded-xl font-bold"
+                >
+                  Successiva
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleSubmit}
+                  disabled={submitting}
+                  className="gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 font-bold text-white"
+                >
+                  <Save className="h-4 w-4" />
+                  {submitting
+                    ? "Salvataggio..."
+                    : `Salva Valutazione (${answeredCount}/${flatQuestions.length})`}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
