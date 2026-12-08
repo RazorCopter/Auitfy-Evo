@@ -493,6 +493,24 @@ export function UsersView({
                 present: Boolean(p.ultimo_sis_compilato || scaleMap.sis),
                 state: scaleMap.sis?.stato,
               },
+              {
+                key: "ogva",
+                label: "OGVA",
+                present: Boolean(p.ultimo_ogva_compilato || scaleMap.ogva),
+                state: scaleMap.ogva?.stato,
+              },
+              {
+                key: "sabs",
+                label: "SABS",
+                present: Boolean(p.ultimo_sabs_compilato || scaleMap.sabs),
+                state: scaleMap.sabs?.stato,
+              },
+              {
+                key: "oso",
+                label: "OSO",
+                present: Boolean(p.ultimo_oso_compilato || scaleMap.oso),
+                state: scaleMap.oso?.stato,
+              },
             ].filter((c) => c.present);
 
             return (

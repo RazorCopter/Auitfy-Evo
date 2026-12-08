@@ -684,7 +684,7 @@ export function EvaluationDetailView({
                       fill="var(--chart-1)"
                       lineCap={10}
                     />
-                    <BarXAxis />
+                    <BarXAxis showAllLabels />
                     <ChartTooltip showCrosshair={false} />
                   </BarChart>
                 )}

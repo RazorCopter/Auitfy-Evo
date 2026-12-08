@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.4.2] - 2026-12-08 (Autify-Evo — Badge OGVA/SABS/OSO & Etichette Grafico Domini)
+
+### Fixed
+- **Anagrafica Utenza (`UsersView.tsx`):** aggiunti i badge delle scale `OGVA` (ODFLAB Autonomie), `SABS` e `OSO` (ODFLAB Funzioni di Base) sulle schede utente.
+- **Dettaglio Valutazioni (`EvaluationDetailView.tsx`):** attivato `showAllLabels` su `<BarXAxis />` per mostrare tutte le etichette dei domini anche su scale con 16+ domini (es. ODFLAB Autonomie).
+
 ## [5.4.1] - 2026-12-08 (Autify-Evo — Hotfix Profilo Multidimensionale su Scale Parziali)
 
 ### Fixed
