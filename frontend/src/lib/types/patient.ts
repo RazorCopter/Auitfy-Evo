@@ -23,6 +23,7 @@ export interface Patient {
   data_nascita?: string | null;
   sesso?: string | null;
   note?: string | null;
+  foto_url?: string | null;
   attivo: boolean;
   ultimo_pos_compilato?: string | null;
   ultimo_san_martin_compilato?: string | null;
@@ -52,5 +53,6 @@ export interface PatientUpsertRequest {
   data_nascita?: string | null;
   sesso?: string | null;
   note?: string | null;
+  foto_url?: string | null;
   attivo?: boolean;
 }

@@ -17,6 +17,8 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
+  Camera,
+  Trash2,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
@@ -29,6 +31,7 @@ import type {
   SemanticPatientFilter,
 } from "@/lib/types";
 import { AUTIFY_SPRING } from "@/lib/motion/presets";
+import { resizeUserAvatarFile } from "@/lib/utils/image-resize";
 import HoldButton from "@/components/kokonutui/hold-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -215,6 +218,7 @@ export function UsersView({
       altezza: null,
       peso: null,
       note: "",
+      foto_url: null,
       attivo: true,
     });
     setDialogOpen(true);
@@ -231,6 +235,7 @@ export function UsersView({
       altezza: p.altezza ?? null,
       peso: p.peso ?? null,
       note: p.note ?? "",
+      foto_url: p.foto_url ?? null,
       attivo: p.attivo,
     });
     setDialogOpen(true);
@@ -248,6 +253,7 @@ export function UsersView({
         data_nascita: form.data_nascita?.trim() || null,
         sesso: form.sesso?.trim() || null,
         note: form.note?.trim() || null,
+        foto_url: form.foto_url ?? null,
       };
       if (editingPatient) {
         await autifyApi.updatePatient(editingPatient.id, payload);
@@ -500,11 +506,19 @@ export function UsersView({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${avatarGradient} text-xs font-extrabold text-white shadow-sm`}
-                    >
-                      {initials}
-                    </div>
+                    {p.foto_url ? (
+                      <img
+                        src={p.foto_url}
+                        alt={`${p.cognome} ${p.nome}`}
+                        className="h-11 w-11 shrink-0 rounded-2xl object-cover border border-white shadow-sm"
+                      />
+                    ) : (
+                      <div
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${avatarGradient} text-xs font-extrabold text-white shadow-sm`}
+                      >
+                        {initials}
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <h3 className="text-base font-extrabold text-foreground truncate">
                         {p.cognome} {p.nome}
@@ -615,13 +629,32 @@ export function UsersView({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {patients.map((p) => (
+              {patients.map((p, idx) => (
                 <tr key={p.id} className="hover:bg-secondary/30">
                   <td className="px-4 py-3 font-bold text-foreground">
-                    {p.cognome} {p.nome}
-                    <span className="block text-[11px] font-normal text-muted-foreground">
-                      {p.id}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      {p.foto_url ? (
+                        <img
+                          src={p.foto_url}
+                          alt={`${p.cognome} ${p.nome}`}
+                          className="h-9 w-9 shrink-0 rounded-xl object-cover border border-white shadow-xs"
+                        />
+                      ) : (
+                        <div
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${
+                            AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length]
+                          } text-[11px] font-extrabold text-white`}
+                        >
+                          {`${(p.cognome?.[0] ?? "").toUpperCase()}${(p.nome?.[0] ?? "").toUpperCase()}` || "UT"}
+                        </div>
+                      )}
+                      <div>
+                        {p.cognome} {p.nome}
+                        <span className="block text-[11px] font-normal text-muted-foreground">
+                          {p.id}
+                        </span>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
                     {p.data_nascita ?? "—"}
@@ -693,6 +726,69 @@ export function UsersView({
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSavePatient} className="space-y-4">
+            {/* Foto Profilo Utente */}
+            <div className="flex items-center gap-4 rounded-2xl border border-border/80 bg-secondary/30 p-3.5">
+              {form.foto_url ? (
+                <img
+                  src={form.foto_url}
+                  alt="Anteprima foto utente"
+                  className="h-16 w-16 shrink-0 rounded-2xl object-cover border border-white shadow-sm"
+                />
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-lg font-extrabold text-white shadow-sm">
+                  {`${(form.cognome?.[0] ?? "").toUpperCase()}${(form.nome?.[0] ?? "").toUpperCase()}` || "UT"}
+                </div>
+              )}
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <p className="text-xs font-extrabold text-foreground">
+                  Foto Profilo Utente
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Consigliata immagine quadrata (ottimizzata automaticamente a 256×256 px)
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-primary/30 bg-white px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/5">
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>{form.foto_url ? "Cambia foto" : "Carica foto"}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        try {
+                          const dataUrl = await resizeUserAvatarFile(file);
+                          setForm((prev) => ({ ...prev, foto_url: dataUrl }));
+                        } catch (err) {
+                          toast.error(
+                            err instanceof Error
+                              ? err.message
+                              : "Errore caricamento foto."
+                          );
+                        }
+                      }}
+                    />
+                  </label>
+                  {form.foto_url && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setForm((prev) => ({ ...prev, foto_url: null }))
+                      }
+                      className="h-8 gap-1 rounded-xl text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Rimuovi
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Nome *</Label>

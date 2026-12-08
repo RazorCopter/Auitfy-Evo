@@ -79,6 +79,7 @@ class Patient(BaseModel):
     data_nascita: Optional[str] = None
     sesso: Optional[str] = None
     note: Optional[str] = None
+    foto_url: Optional[str] = Field(default=None, max_length=500000)
     attivo: bool = True
     ultimo_pos_compilato: Optional[str] = None
     ultimo_san_martin_compilato: Optional[str] = None

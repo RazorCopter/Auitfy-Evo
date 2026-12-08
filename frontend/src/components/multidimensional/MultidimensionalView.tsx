@@ -7,10 +7,12 @@ import {
   Download,
   ExternalLink,
   GitCompare,
+  Layers,
   Paperclip,
   Pencil,
   Save,
   Sparkles,
+  Info,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
@@ -22,6 +24,7 @@ import type {
   AiAnalysis,
   Patient,
   PsychometricAnalysis,
+  PsychometricDomainResult,
   Scale,
 } from "@/lib/types";
 import { RadarChart } from "@/components/charts/radar-chart";
@@ -29,6 +32,12 @@ import { RadarGrid } from "@/components/charts/radar-grid";
 import { RadarAxis } from "@/components/charts/radar-axis";
 import { RadarLabels } from "@/components/charts/radar-labels";
 import { RadarArea } from "@/components/charts/radar-area";
+import { BarChart } from "@/components/charts/bar-chart";
+import { Bar } from "@/components/charts/bar";
+import { BarXAxis } from "@/components/charts/bar-x-axis";
+import { Grid } from "@/components/charts/grid";
+import { YAxis } from "@/components/charts/y-axis";
+import { ChartTooltip } from "@/components/charts/tooltip";
 import HoldButton from "@/components/kokonutui/hold-button";
 import AILoadingState, { type AgentStep } from "@/components/kokonutui/ai-loading";
 import AIToolApproval from "@/components/kokonutui/ai-tool-approval";
@@ -53,6 +62,92 @@ const LOADING_MESSAGES = [
   "Stesura della relazione educativa di sintesi tramite IA...",
 ];
 
+const QDV_CANONICAL_DOMAINS: {
+  key: string;
+  label: string;
+  codes: string[];
+}[] = [
+  { key: "SP", label: "Sviluppo Personale", codes: ["SP"] },
+  { key: "AD", label: "Autodeterminazione", codes: ["AD", "AU"] },
+  { key: "RI", label: "Relazioni Interpersonali", codes: ["RI"] },
+  { key: "IS", label: "Inclusione Sociale", codes: ["IS"] },
+  { key: "DI", label: "Diritti", codes: ["D", "DI"] },
+  { key: "BE", label: "Benessere Emotivo", codes: ["BE"] },
+  { key: "BF", label: "Benessere Fisico", codes: ["BF"] },
+  { key: "BM", label: "Benessere Materiale", codes: ["BM"] },
+];
+
+function normalizeText(value?: string): string {
+  return (value ?? "")
+    .toLowerCase()
+    .replaceAll("ì", "i")
+    .replaceAll("í", "i")
+    .replaceAll("à", "a")
+    .replaceAll("á", "a")
+    .replaceAll("è", "e")
+    .replaceAll("é", "e")
+    .replaceAll("ò", "o")
+    .replaceAll("ó", "o")
+    .replaceAll("ù", "u")
+    .replaceAll("ú", "u")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function classifyScaleKind(
+  sc: Scale
+): "pos" | "san_martin" | "sis" | "behavior" {
+  const idN = normalizeText(sc.id);
+  const nameN = normalizeText(sc.nome);
+  if (idN.includes("sis") || nameN.includes("sis") || idN.includes("supportsintensity")) {
+    return "sis";
+  }
+  if (idN.includes("sanmartin") || idN.includes("martin") || nameN.includes("sanmartin")) {
+    return "san_martin";
+  }
+  if (
+    idN.includes("sabs") ||
+    idN.includes("odflab") ||
+    idN.includes("behavior") ||
+    idN.includes("comportament") ||
+    idN.includes("autonomie") ||
+    nameN.includes("sabs") ||
+    nameN.includes("odflab")
+  ) {
+    return "behavior";
+  }
+  return "pos";
+}
+
+function computeNormalizedDomainPct(
+  d: PsychometricDomainResult,
+  kind: "pos" | "san_martin" | "sis" | "behavior"
+): number {
+  if (d.percentuale != null) {
+    return Math.min(100, Math.max(0, Math.round(Number(d.percentuale))));
+  }
+  if (d.punteggio_standard != null) {
+    return Math.min(
+      100,
+      Math.max(0, Math.round((Number(d.punteggio_standard) / 20) * 100))
+    );
+  }
+  const direct = Number(d.punteggio_diretto ?? d.punteggio_grezzo ?? 0);
+  const maxPerItem = kind === "san_martin" ? 4 : 3;
+  const max = Math.max(1, (d.num_domande ?? 6) * maxPerItem);
+  return Math.min(100, Math.max(0, Math.round((direct / max) * 100)));
+}
+
+function stripMarkdownForPreview(text: string): string {
+  return text
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^\s*[-*+]\s+/gm, "• ")
+    .replace(/\n+/g, " ")
+    .trim();
+}
+
 export function MultidimensionalView({
   patient,
   isAdmin,
@@ -60,19 +155,25 @@ export function MultidimensionalView({
 }: MultidimensionalViewProps) {
   const [loading, setLoading] = useState(true);
   const [scales, setScales] = useState<Scale[]>([]);
-  const [histories, setHistories] = useState<Record<string, AggregatedEvaluation[]>>({});
-  const [analyses, setAnalyses] = useState<Record<string, PsychometricAnalysis | null>>({});
+  const [histories, setHistories] = useState<
+    Record<string, AggregatedEvaluation[]>
+  >({});
+  const [analyses, setAnalyses] = useState<
+    Record<string, PsychometricAnalysis | null>
+  >({});
   const [savedAiReports, setSavedAiReports] = useState<AiAnalysis[]>([]);
   const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
 
   // Navigazione interna
-  const [selectedDetailScale, setSelectedDetailScale] = useState<Scale | null>(null);
+  const [selectedDetailScale, setSelectedDetailScale] =
+    useState<Scale | null>(null);
   const [readerReport, setReaderReport] = useState<{
     id?: string;
     text: string;
   } | null>(null);
 
-  // Confronto storico
+  // Confronto Multi-Scala ("compare_qdv") vs Singola Scala (scaleId) + Confronto Storico
+  const [viewSelection, setViewSelection] = useState<string>("compare_qdv");
   const [compareMode, setCompareMode] = useState(false);
 
   // AI Composer C5
@@ -161,6 +262,32 @@ export function MultidimensionalView({
     return () => clearInterval(t);
   }, [analyzing]);
 
+  const posScale = useMemo(
+    () => scales.find((s) => classifyScaleKind(s) === "pos") ?? null,
+    [scales]
+  );
+  const sanMartinScale = useMemo(
+    () => scales.find((s) => classifyScaleKind(s) === "san_martin") ?? null,
+    [scales]
+  );
+  const canComparePosAndSm = Boolean(posScale && sanMartinScale);
+
+  useEffect(() => {
+    if (!loading && scales.length > 0) {
+      if (canComparePosAndSm) {
+        setViewSelection((prev) =>
+          prev === "compare_qdv" || scales.some((s) => s.id === prev)
+            ? prev
+            : "compare_qdv"
+        );
+      } else {
+        setViewSelection((prev) =>
+          scales.some((s) => s.id === prev) ? prev : scales[0].id
+        );
+      }
+    }
+  }, [loading, scales, canComparePosAndSm]);
+
   const handleAttachmentChange = (file: File | null) => {
     if (!file) {
       setAttachment(null);
@@ -210,7 +337,6 @@ export function MultidimensionalView({
       });
 
       if (res.job_id) {
-        // Polling job asincrono 202 Accepted (C4) con cleanup su unmount
         let done = false;
         while (!done && mountedRef.current) {
           await new Promise((r) => setTimeout(r, 3000));
@@ -294,54 +420,161 @@ export function MultidimensionalView({
     }
   };
 
-  // Dati Radar aggregati
-  const { radarMetrics, radarData } = useMemo(() => {
-    const firstScale = scales[0];
-    const latest = firstScale ? histories[firstScale.id]?.[0] : undefined;
-    const latestAn = latest ? analyses[latest.id_valutazione] : null;
-    if (!latestAn || latestAn.domini.length < 3) {
-      return { radarMetrics: [], radarData: [] };
-    }
-    const metrics = latestAn.domini.map((d) => ({
-      key: d.codice,
-      label: d.codice,
+  // Confronto Multi-Scala (POS vs San Martín sugli 8 domini QdV normalizzati 0–100%)
+  const crossComparison = useMemo(() => {
+    if (!posScale || !sanMartinScale) return null;
+    const posLatest = histories[posScale.id]?.[0];
+    const smLatest = histories[sanMartinScale.id]?.[0];
+    if (!posLatest || !smLatest) return null;
+
+    const posAn = analyses[posLatest.id_valutazione];
+    const smAn = analyses[smLatest.id_valutazione];
+
+    const resolveDomainPct = (
+      evalDoc: AggregatedEvaluation,
+      an: PsychometricAnalysis | null | undefined,
+      codes: string[],
+      kind: "pos" | "san_martin"
+    ): number => {
+      const fromAnalysis = an?.domini?.find((d) => codes.includes(d.codice));
+      if (fromAnalysis) {
+        return computeNormalizedDomainPct(fromAnalysis, kind);
+      }
+      const fromAgg = evalDoc.domini.find((d) => codes.includes(d.codice));
+      if (!fromAgg) return 0;
+      const maxPerItem = kind === "san_martin" ? 4 : 3;
+      const max = Math.max(1, fromAgg.num_domande * maxPerItem);
+      return Math.min(
+        100,
+        Math.max(0, Math.round((fromAgg.punteggio_totale / max) * 100))
+      );
+    };
+
+    const metrics = QDV_CANONICAL_DOMAINS.map((c) => ({
+      key: c.key,
+      label: c.key,
     }));
-    const currentValues: Record<string, number> = {};
-    for (const d of latestAn.domini) {
-      const direct = Number(d.punteggio_diretto ?? d.punteggio_grezzo ?? 0);
-      const std =
-        d.punteggio_standard != null ? Number(d.punteggio_standard) : null;
-      const pct =
-        d.percentuale != null
-          ? Number(d.percentuale)
-          : d.percentile_dominio != null
-            ? Number(d.percentile_dominio)
-            : std != null
-              ? Math.round((std / 20) * 100)
-              : Math.min(100, Math.round((direct / Math.max(1, (d.num_domande ?? 6) * 3)) * 100));
-      currentValues[d.codice] = Math.min(100, Math.max(0, pct));
+    const posValues: Record<string, number> = {};
+    const smValues: Record<string, number> = {};
+    const groupedBars: {
+      name: string;
+      fullName: string;
+      pos: number;
+      san_martin: number;
+    }[] = [];
+
+    for (const c of QDV_CANONICAL_DOMAINS) {
+      const pVal = resolveDomainPct(posLatest, posAn, c.codes, "pos");
+      const sVal = resolveDomainPct(smLatest, smAn, c.codes, "san_martin");
+      posValues[c.key] = pVal;
+      smValues[c.key] = sVal;
+      groupedBars.push({
+        name: c.key,
+        fullName: c.label,
+        pos: pVal,
+        san_martin: sVal,
+      });
     }
+
+    return {
+      metrics,
+      radarData: [
+        { label: "Scala POS", color: "#3B63F6", values: posValues },
+        { label: "Scala San Martín", color: "#F59E0B", values: smValues },
+      ],
+      groupedBars,
+    };
+  }, [posScale, sanMartinScale, histories, analyses]);
+
+  // Singola Scala selezionata (con supporto Confronto Storico)
+  const selectedScale = useMemo(
+    () => scales.find((s) => s.id === viewSelection) ?? scales[0] ?? null,
+    [scales, viewSelection]
+  );
+
+  const singleScaleProfile = useMemo(() => {
+    if (!selectedScale) return null;
+    const hist = histories[selectedScale.id] ?? [];
+    const latest = hist[0];
+    const latestAn = latest ? analyses[latest.id_valutazione] : null;
+    const kind = classifyScaleKind(selectedScale);
+    const domains = latestAn?.domini ?? [];
+
+    if (domains.length === 0) {
+      return {
+        scale: selectedScale,
+        analysis: latestAn,
+        radarMetrics: [],
+        radarData: [],
+        domainChips: [],
+      };
+    }
+
+    const metrics = domains.map((d) => ({ key: d.codice, label: d.codice }));
+    const currentValues: Record<string, number> = {};
+    const domainChips: { code: string; label: string; value: number; pct: number }[] =
+      [];
+
+    for (const d of domains) {
+      const pct = computeNormalizedDomainPct(d, kind);
+      currentValues[d.codice] = pct;
+      domainChips.push({
+        code: d.codice,
+        label: d.etichetta,
+        value: Number(
+          d.punteggio_standard ?? d.punteggio_diretto ?? d.punteggio_grezzo ?? 0
+        ),
+        pct,
+      });
+    }
+
     const series = [
       {
-        label: `${firstScale.nome} (Ultima)`,
-        color: "var(--chart-1)",
+        label: `${selectedScale.nome} (Ultima)`,
+        color: "#3B63F6",
         values: currentValues,
       },
     ];
-    if (compareMode && firstScale && (histories[firstScale.id]?.length ?? 0) > 1) {
-      const prevEval = histories[firstScale.id][1];
+
+    if (compareMode && hist.length > 1) {
+      const prevEval = hist[1];
       const prevValues: Record<string, number> = {};
       for (const dom of prevEval.domini) {
-        prevValues[dom.codice] = Math.min(100, Math.max(0, dom.punteggio_totale));
+        const maxPerItem = kind === "san_martin" ? 4 : 3;
+        const max = Math.max(1, dom.num_domande * maxPerItem);
+        prevValues[dom.codice] = Math.min(
+          100,
+          Math.max(0, Math.round((dom.punteggio_totale / max) * 100))
+        );
       }
       series.push({
-        label: `${firstScale.nome} (Precedente)`,
-        color: "var(--chart-2)",
+        label: `${selectedScale.nome} (Precedente)`,
+        color: "#F59E0B",
         values: prevValues,
       });
     }
-    return { radarMetrics: metrics, radarData: series };
-  }, [scales, histories, analyses, compareMode]);
+
+    return {
+      scale: selectedScale,
+      analysis: latestAn,
+      radarMetrics: metrics,
+      radarData: series,
+      domainChips,
+    };
+  }, [selectedScale, histories, analyses, compareMode]);
+
+  const { qdvScales, behaviorScales } = useMemo(() => {
+    const qdv: Scale[] = [];
+    const beh: Scale[] = [];
+    for (const sc of scales) {
+      if (classifyScaleKind(sc) === "behavior") {
+        beh.push(sc);
+      } else {
+        qdv.push(sc);
+      }
+    }
+    return { qdvScales: qdv, behaviorScales: beh };
+  }, [scales]);
 
   if (selectedDetailScale) {
     return (
@@ -373,11 +606,94 @@ export function MultidimensionalView({
     );
   }
 
+  const initials =
+    `${(patient.cognome?.[0] ?? "").toUpperCase()}${
+      (patient.nome?.[0] ?? "").toUpperCase()
+    }` || "UT";
+
+  const renderScaleCard = (sc: Scale) => {
+    const hist = histories[sc.id] ?? [];
+    const latest = hist[0];
+    const an = latest ? analyses[latest.id_valutazione] : null;
+    const kind = classifyScaleKind(sc);
+
+    return (
+      <div
+        key={sc.id}
+        className="rounded-2xl border border-border/80 bg-white/70 p-4 flex flex-col justify-between gap-3 transition-colors hover:bg-white"
+      >
+        <div className="space-y-1.5">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="text-sm font-extrabold text-foreground leading-snug">
+              {sc.nome}
+            </h3>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                kind === "sis"
+                  ? "bg-teal-50 text-teal-700 border border-teal-200/80"
+                  : kind === "san_martin"
+                    ? "bg-amber-50 text-amber-800 border border-amber-200/80"
+                    : kind === "behavior"
+                      ? "bg-violet-50 text-violet-700 border border-violet-200/80"
+                      : "bg-blue-50 text-blue-700 border border-blue-200/80"
+              }`}
+            >
+              {kind === "san_martin"
+                ? "San Martín"
+                : kind === "sis"
+                  ? "SIS"
+                  : kind === "behavior"
+                    ? "Adattivo"
+                    : "QdV"}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {hist.length} compilazion{hist.length === 1 ? "e" : "i"}
+            {latest ? ` · Ultima: ${latest.data_compilazione.slice(0, 10)}` : ""}
+          </p>
+          {an && (
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {an.indice_qv != null && (
+                <Badge variant="secondary" className="text-[10px]">
+                  Indice QdV: {an.indice_qv}
+                </Badge>
+              )}
+              {an.indice_sis != null && (
+                <Badge variant="secondary" className="text-[10px]">
+                  Indice SIS: {an.indice_sis}
+                </Badge>
+              )}
+              {an.percentile != null && (
+                <Badge variant="outline" className="text-[10px] bg-white">
+                  {an.percentile}° perc.
+                </Badge>
+              )}
+              {an.validation_status === "invalid_or_incomplete" && (
+                <Badge variant="destructive" className="text-[10px]">
+                  Verifica richiesta
+                </Badge>
+              )}
+            </div>
+          )}
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setSelectedDetailScale(sc)}
+          className="w-full gap-1.5 rounded-xl bg-white text-xs font-bold hover:bg-primary/5 hover:text-primary"
+        >
+          <ExternalLink className="h-3.5 w-3.5" />
+          Apri Dettaglio &amp; Grafici
+        </Button>
+      </div>
+    );
+  };
+
   return (
     <div className="mx-auto max-w-[1640px] space-y-6 px-4 py-4 sm:px-6 lg:px-8">
-      {/* Header */}
+      {/* Header con Foto Utente */}
       <div className="autify-surface-card flex flex-wrap items-center justify-between gap-4 p-5">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3.5">
           <Button
             variant="ghost"
             size="sm"
@@ -387,24 +703,38 @@ export function MultidimensionalView({
             <ArrowLeft className="h-4 w-4" />
             Utenza
           </Button>
+          {patient.foto_url ? (
+            <img
+              src={patient.foto_url}
+              alt={`${patient.cognome} ${patient.nome}`}
+              className="h-12 w-12 shrink-0 rounded-2xl object-cover border border-white shadow-sm"
+            />
+          ) : (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-extrabold text-white shadow-sm">
+              {initials}
+            </div>
+          )}
           <div>
             <h1 className="text-xl font-extrabold text-foreground">
               Profilo Multidimensionale — {patient.cognome} {patient.nome}
             </h1>
             <p className="text-xs text-muted-foreground">
-              ID: {patient.id} {patient.data_nascita ? `· Nato il ${patient.data_nascita}` : ""}
+              ID: {patient.id}
+              {patient.data_nascita ? ` · Nato il ${patient.data_nascita}` : ""}
             </p>
           </div>
         </div>
-        <Button
-          variant={compareMode ? "default" : "outline"}
-          size="sm"
-          onClick={() => setCompareMode((v) => !v)}
-          className="gap-1.5 rounded-xl font-bold"
-        >
-          <GitCompare className="h-4 w-4" />
-          {compareMode ? "Confronto Storico Attivo" : "Confronta Storico"}
-        </Button>
+        {viewSelection !== "compare_qdv" && (
+          <Button
+            variant={compareMode ? "default" : "outline"}
+            size="sm"
+            onClick={() => setCompareMode((v) => !v)}
+            className="gap-1.5 rounded-xl bg-white/80 font-bold"
+          >
+            <GitCompare className="h-4 w-4" />
+            {compareMode ? "Confronto Storico Attivo" : "Confronta Storico"}
+          </Button>
+        )}
       </div>
 
       {loading ? (
@@ -413,25 +743,182 @@ export function MultidimensionalView({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          {/* Colonna Sinistra: Scale & Radar */}
+          {/* Colonna Sinistra: Confronto Multi-Scala & Scale Raggruppate */}
           <div className="space-y-6 xl:col-span-7">
-            {radarMetrics.length >= 3 && (
-              <div className="autify-surface-card p-6 flex flex-col items-center">
-                <h2 className="self-start text-sm font-extrabold text-foreground mb-2">
-                  Panoramica Domini
-                </h2>
-                <RadarChart data={radarData} metrics={radarMetrics} size={300}>
-                  <RadarGrid />
-                  <RadarAxis />
-                  <RadarLabels />
-                  {radarData.map((_, idx) => (
-                    <RadarArea key={idx} index={idx} />
-                  ))}
-                </RadarChart>
+            {scales.length > 0 && (
+              <div className="autify-surface-card p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                      <Layers className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-extrabold text-foreground">
+                        {viewSelection === "compare_qdv" && crossComparison
+                          ? "Confronto Domini Comuni — Qualità della Vita (POS vs San Martín)"
+                          : `Profilo Domini — ${selectedScale?.nome ?? "Scala"}`}
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        {viewSelection === "compare_qdv" && crossComparison
+                          ? "Confronto diretto normalizzato (0–100%) tra scale sugli stessi domini QdV"
+                          : "Seleziona un'altra scala o confronta gli stessi domini tra POS e San Martín"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Selettore Modalità Confronto / Scala */}
+                <div className="flex flex-wrap gap-1.5">
+                  {canComparePosAndSm && (
+                    <button
+                      type="button"
+                      onClick={() => setViewSelection("compare_qdv")}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${
+                        viewSelection === "compare_qdv"
+                          ? "border-primary bg-primary text-white shadow-xs"
+                          : "border-border bg-white/80 text-foreground hover:bg-white"
+                      }`}
+                    >
+                      <GitCompare className="h-3.5 w-3.5" />
+                      Compara POS &amp; San Martín
+                    </button>
+                  )}
+                  {scales.map((sc) => {
+                    const active = viewSelection === sc.id;
+                    return (
+                      <button
+                        key={sc.id}
+                        type="button"
+                        onClick={() => setViewSelection(sc.id)}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${
+                          active
+                            ? "border-primary bg-primary/10 text-primary ring-2 ring-primary/20"
+                            : "border-border bg-white/80 text-muted-foreground hover:bg-white hover:text-foreground"
+                        }`}
+                      >
+                        {sc.nome}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Vista 1: Confronto Multi-Scala POS vs San Martín */}
+                {viewSelection === "compare_qdv" && crossComparison ? (
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-center gap-6 text-xs font-bold">
+                      <span className="inline-flex items-center gap-2">
+                        <span className="h-3 w-3 rounded-full bg-[#3B63F6]" />
+                        Scala POS (Auto/Etero)
+                      </span>
+                      <span className="inline-flex items-center gap-2">
+                        <span className="h-3 w-3 rounded-full bg-[#F59E0B]" />
+                        Scala San Martín (Osservativa)
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-center">
+                      <div className="lg:col-span-5 flex justify-center">
+                        <RadarChart
+                          data={crossComparison.radarData}
+                          metrics={crossComparison.metrics}
+                          size={280}
+                        >
+                          <RadarGrid />
+                          <RadarAxis />
+                          <RadarLabels />
+                          <RadarArea index={0} />
+                          <RadarArea index={1} />
+                        </RadarChart>
+                      </div>
+                      <div className="lg:col-span-7 w-full">
+                        <BarChart
+                          data={crossComparison.groupedBars}
+                          xDataKey="name"
+                          aspectRatio="auto"
+                          className="h-[250px] w-full"
+                          margin={{ top: 12, right: 10, bottom: 32, left: 36 }}
+                        >
+                          <Grid
+                            horizontal
+                            numTicksRows={4}
+                            strokeDasharray="3,4"
+                            strokeOpacity={0.65}
+                          />
+                          <YAxis
+                            numTicks={4}
+                            formatValue={(v) => `${Math.round(v)}%`}
+                          />
+                          <Bar dataKey="pos" fill="#3B63F6" lineCap={8} />
+                          <Bar dataKey="san_martin" fill="#F59E0B" lineCap={8} />
+                          <BarXAxis />
+                          <ChartTooltip showCrosshair={false} />
+                        </BarChart>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2.5 rounded-2xl border border-blue-200/80 bg-blue-50/70 p-3.5 text-xs text-blue-950">
+                      <Info className="h-4 w-4 shrink-0 text-blue-600 mt-0.5" />
+                      <p className="leading-relaxed">
+                        I punteggi di ciascun dominio (compresi{" "}
+                        <strong>AD/AU · Autodeterminazione</strong> e{" "}
+                        <strong>D/DI · Diritti</strong>) sono normalizzati in
+                        percentuale (0–100%) per consentire il confronto diretto
+                        tra scale con pesi e tabelle differenti.
+                      </p>
+                    </div>
+                  </div>
+                ) : singleScaleProfile &&
+                  singleScaleProfile.radarMetrics.length >= 3 ? (
+                  <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-center">
+                    <div className="lg:col-span-6 flex justify-center">
+                      <RadarChart
+                        data={singleScaleProfile.radarData}
+                        metrics={singleScaleProfile.radarMetrics}
+                        size={285}
+                      >
+                        <RadarGrid />
+                        <RadarAxis />
+                        <RadarLabels />
+                        {singleScaleProfile.radarData.map((_, idx) => (
+                          <RadarArea key={idx} index={idx} />
+                        ))}
+                      </RadarChart>
+                    </div>
+                    <div className="lg:col-span-6 space-y-2">
+                      {singleScaleProfile.domainChips.map((dc) => (
+                        <div
+                          key={dc.code}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-white/75 px-3 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-extrabold text-primary mr-1.5">
+                              {dc.code}
+                            </span>
+                            <span className="font-medium text-foreground truncate">
+                              {dc.label}
+                            </span>
+                          </div>
+                          <span className="shrink-0 font-mono font-bold text-foreground tabular-nums">
+                            {dc.value}{" "}
+                            <span className="text-muted-foreground font-normal">
+                              ({dc.pct}%)
+                            </span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="py-6 text-center text-xs text-muted-foreground">
+                    Nessun profilo domini disponibile per la scala selezionata (apri
+                    il dettaglio per verificare eventuali risposte mancanti).
+                  </p>
+                )}
               </div>
             )}
 
-            <div className="autify-surface-card p-6 space-y-3">
+            {/* Scale Compilate raggruppate per Area */}
+            <div className="autify-surface-card p-6 space-y-5">
               <h2 className="text-base font-extrabold text-foreground">
                 Scale Compilate ({scales.length})
               </h2>
@@ -440,38 +927,28 @@ export function MultidimensionalView({
                   Nessuna valutazione registrata per questo utente.
                 </p>
               ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {scales.map((sc) => {
-                    const hist = histories[sc.id] ?? [];
-                    const latest = hist[0];
-                    return (
-                      <div
-                        key={sc.id}
-                        className="rounded-2xl border border-border bg-secondary/30 p-4 flex flex-col justify-between gap-3"
-                      >
-                        <div>
-                          <h3 className="text-sm font-extrabold text-foreground">
-                            {sc.nome}
-                          </h3>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            {hist.length} compilazion{hist.length === 1 ? "e" : "i"}
-                            {latest
-                              ? ` · Ultima: ${latest.data_compilazione.slice(0, 10)}`
-                              : ""}
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setSelectedDetailScale(sc)}
-                          className="w-full gap-1.5 rounded-xl bg-card text-xs font-bold"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          Apri Dettaglio &amp; Grafici
-                        </Button>
+                <div className="space-y-5">
+                  {qdvScales.length > 0 && (
+                    <div className="space-y-2.5">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">
+                        Qualità della Vita &amp; Sostegni ({qdvScales.length})
+                      </p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {qdvScales.map(renderScaleCard)}
                       </div>
-                    );
-                  })}
+                    </div>
+                  )}
+                  {behaviorScales.length > 0 && (
+                    <div className="space-y-2.5 pt-2 border-t border-border/70">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-violet-700">
+                        Comportamento Adattivo &amp; Autonomie (
+                        {behaviorScales.length})
+                      </p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {behaviorScales.map(renderScaleCard)}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -525,7 +1002,7 @@ export function MultidimensionalView({
                     <span className="text-xs font-bold text-muted-foreground">
                       Fonti canoniche selezionate ({selectedEvalIds.length})
                     </span>
-                    <div className="max-h-36 overflow-y-auto space-y-1.5 rounded-xl border border-border bg-secondary/30 p-2.5">
+                    <div className="max-h-36 overflow-y-auto space-y-1.5 rounded-xl border border-border bg-white/60 p-2.5">
                       {scales.map((sc) => {
                         const latest = histories[sc.id]?.[0];
                         if (!latest) return null;
@@ -543,7 +1020,9 @@ export function MultidimensionalView({
                                 setSelectedEvalIds((prev) =>
                                   v
                                     ? [...prev, latest.id_valutazione]
-                                    : prev.filter((id) => id !== latest.id_valutazione)
+                                    : prev.filter(
+                                        (id) => id !== latest.id_valutazione
+                                      )
                                 )
                               }
                             />
@@ -559,9 +1038,10 @@ export function MultidimensionalView({
                   {savedAiReports.length > 0 && (
                     <div className="space-y-2">
                       <span className="text-xs font-bold text-muted-foreground">
-                        Relazioni pregresse nel contesto ({selectedHistoryIds.length})
+                        Relazioni pregresse nel contesto (
+                        {selectedHistoryIds.length})
                       </span>
-                      <div className="max-h-28 overflow-y-auto space-y-1.5 rounded-xl border border-border bg-secondary/30 p-2.5">
+                      <div className="max-h-28 overflow-y-auto space-y-1.5 rounded-xl border border-border bg-white/60 p-2.5">
                         {savedAiReports.map((rep) => {
                           const checked = selectedHistoryIds.includes(rep.id);
                           return (
@@ -598,11 +1078,11 @@ export function MultidimensionalView({
                     onChange={(e) => setAiNotes(e.target.value)}
                     placeholder="Note educative aggiuntive per contestualizzare la relazione..."
                     rows={3}
-                    className="rounded-xl"
+                    className="rounded-xl bg-white/75"
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-secondary/40 px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-white/80 px-3 py-1.5 text-xs font-semibold hover:bg-white">
                       <Paperclip className="h-3.5 w-3.5" />
                       <span>
                         {attachment?.filename ?? "Allega documento (max 10MB)"}
@@ -667,7 +1147,7 @@ export function MultidimensionalView({
                     return (
                       <div
                         key={rep.id}
-                        className="rounded-2xl border border-border bg-secondary/25 p-4 space-y-2.5"
+                        className="rounded-2xl border border-border/80 bg-white/70 p-4 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-bold text-foreground">
@@ -677,8 +1157,8 @@ export function MultidimensionalView({
                             {isDraft ? "Bozza" : "Approvata"}
                           </Badge>
                         </div>
-                        <p className="line-clamp-2 text-xs text-muted-foreground">
-                          {rep.report}
+                        <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
+                          {stripMarkdownForPreview(rep.report)}
                         </p>
                         {rep.evaluations_used.length > 0 && (
                           <div className="flex flex-wrap gap-1">
@@ -686,7 +1166,7 @@ export function MultidimensionalView({
                               <Badge
                                 key={evId}
                                 variant="outline"
-                                className="text-[10px] font-mono"
+                                className="text-[10px] font-mono bg-white"
                               >
                                 Fonte: {evId.slice(0, 10)}
                               </Badge>
@@ -699,7 +1179,7 @@ export function MultidimensionalView({
                               value={editingNoteText}
                               onChange={(e) => setEditingNoteText(e.target.value)}
                               rows={2}
-                              className="rounded-xl text-xs bg-card"
+                              className="rounded-xl text-xs bg-white"
                               placeholder="Note educative sulla relazione..."
                             />
                             <div className="flex gap-1.5">
@@ -723,7 +1203,7 @@ export function MultidimensionalView({
                           </div>
                         ) : (
                           rep.notes && (
-                            <p className="rounded-lg bg-card/80 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                            <p className="rounded-lg bg-white/80 px-2.5 py-1.5 text-[11px] text-muted-foreground">
                               Note: {rep.notes}
                             </p>
                           )
@@ -735,7 +1215,7 @@ export function MultidimensionalView({
                             onClick={() =>
                               setReaderReport({ id: rep.id, text: rep.report })
                             }
-                            className="gap-1 rounded-xl text-xs font-bold bg-card"
+                            className="gap-1 rounded-xl text-xs font-bold bg-white"
                           >
                             <BookOpenCheck className="h-3.5 w-3.5" />
                             Leggi
@@ -745,7 +1225,7 @@ export function MultidimensionalView({
                             variant="outline"
                             disabled={exportingPdfId === rep.id}
                             onClick={() => handleExportAiPdf(rep.id)}
-                            className="gap-1 rounded-xl text-xs bg-card"
+                            className="gap-1 rounded-xl text-xs bg-white"
                           >
                             <Download className="h-3.5 w-3.5" />
                             PDF
@@ -758,7 +1238,7 @@ export function MultidimensionalView({
                                 setEditingNoteId(rep.id);
                                 setEditingNoteText(rep.notes ?? "");
                               }}
-                              className="gap-1 rounded-xl text-xs bg-card"
+                              className="gap-1 rounded-xl text-xs bg-white"
                             >
                               <Pencil className="h-3 w-3" />
                               Note

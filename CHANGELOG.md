@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.4.0] - 2026-12-08 (Autify-Evo — Confronto Multi-Scala per Dominio & Foto Profilo Utente)
+
+### Added
+- **Confronto Multi-Scala per Dominio (`MultidimensionalView.tsx`):**
+  - Introdotto il selettore esplicito nella scheda *Analisi & Confronto Domini*: vista dedicata **Compara POS & San Martín** (con Radar sovrapposto e Grafico a Barre Raggruppate normalizzato 0–100% su tutti gli 8 domini QdV, inclusi `AD/AU` e `D/DI`) oppure vista singola nominata per qualsiasi scala compilata con Confronto Storico;
+  - Raggruppamento delle *Scale Compilate* in **Qualità della Vita & Sostegni** (`POS`, `San Martín`, `SIS`) e **Comportamento Adattivo & Autonomie** (`ODFLAB`, `SABS`) con badge riepilogativi di punteggio/indice su ciascuna card;
+  - Anteprima testuale pulita (senza sintassi Markdown grezza) nelle card delle *Relazioni Educative*.
+- **Foto Profilo Utente (`models.py`, `UsersView.tsx`, `MultidimensionalView.tsx`):**
+  - Aggiunto campo `foto_url` sul modello `Patient` (max 500 KB) con ritaglio/ridimensionamento automatico client-side a `256 × 256 px` (`image-resize.ts`);
+  - Caricamento, anteprima e rimozione foto nella modale *Nuovo / Modifica Utente* e visualizzazione dell'avatar fotografico in Anagrafica (griglia e tabella) e nell'intestazione del Profilo Multidimensionale.
+
 ## [5.3.0] - 2026-12-08 (Autify-Evo — Executive Architectural UI, Custom Background & SIS/POS/San Martín Fix)
 
 ### Fixed

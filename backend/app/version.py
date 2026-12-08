@@ -1,2 +1,2 @@
 # Generated from root VERSION by bump_version.py.
-APP_VERSION = "5.3.0"
+APP_VERSION = "5.4.0"
