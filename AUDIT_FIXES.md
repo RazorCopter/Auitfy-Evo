@@ -31,6 +31,10 @@ Lo stack e il manifest CI usano ora MongoDB 8.0.38 allo stesso digest. Dalla 8.0
 
 Ridistribuire lo stack esistente con lo stesso nome di progetto e il volume `autify_data`. Verificare che MongoDB elegga il primary e che l’API raggiunga la readiness.
 
+### Hotfix export con date storiche
+
+L’export normalizza nella copia dell’archivio le date testuali riconosciute dei record storici. I documenti in MongoDB restano invariati. Un valore non interpretabile continua a bloccare l’export con l’indicazione del record e del campo. Gli archivi v2 generati contengono date BSON e mantengono lo stesso contratto di ripristino.
+
 1. Sugli impianti con l’amministratore legacy, impostare un valore casuale e temporaneo in `LEGACY_ADMIN_RESET_PASSWORD` tramite il canale operativo dei segreti. Avviare il backend, completare il cambio richiesto e rimuovere la variabile. Per ripristinare un archivio che contiene solo l’amministratore legacy, configurare il segreto prima del ripristino.
 2. Verificare che il proxy HTTPS raggiunga la porta 8090 con il bind su loopback. Se il proxy sta su un host diverso e usa la porta pubblicata, configurare `AUTIFY_HTTP_BIND` sull’IP dell’interfaccia raggiungibile dal proxy e limitare l’accesso a quell’origine.
 3. Eseguire backup verificato, provisioning e attivazione di `docker-compose.mongo-auth.yml` secondo [SECURITY_OPERATIONS.md](SECURITY_OPERATIONS.md). Verificare accesso autenticato dell’API, rifiuto delle richieste non autenticate al DB e ripristino su una copia isolata.

@@ -23,6 +23,7 @@ from pymongo.write_concern import WriteConcern
 from .ai.crypto import decrypt_secret, SecretConfigurationError, SecretDecryptionError
 from .ai.models import AISettingsStored
 from .database import BACKUP_COLLECTIONS
+from .expiry import utc_date
 from .models import Patient, Evaluation, Scale, AiAnalysis
 from .version import APP_VERSION
 
@@ -124,7 +125,7 @@ def decode_document(payload):
     return validate_document(document)
 
 
-def validate_document(document):
+def validate_document(document, *, from_database=False):
     if not isinstance(document, dict):
         invalid("Il backup deve essere un oggetto JSON.")
     document = copy.deepcopy(document)
@@ -186,8 +187,11 @@ def validate_document(document):
                     value = doc.get(field)
                     if value is None:
                         continue
-                    if isinstance(value, str) and schema == 1:
-                        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                    if isinstance(value, str):
+                        if from_database:
+                            value = utc_date(value)
+                        elif schema == 1:
+                            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
                     if not isinstance(value, datetime):
                         invalid(f"{label}: data {field} non valida.")
                     doc[field] = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
@@ -319,7 +323,7 @@ async def export_archive(db):
         document = await session.with_transaction(collect, read_concern=ReadConcern("snapshot"),
                                                  write_concern=WriteConcern("majority"), read_preference=ReadPreference.PRIMARY)
     # Do not hand out a new-format archive that this service cannot restore.
-    payload = encode_document(validate_document(document))
+    payload = encode_document(validate_document(document, from_database=True))
     if len(payload) > MAX_PAYLOAD_BYTES:
         raise HTTPException(413, "Archivio oltre il limite supportato.")
     return encrypt_backup(payload)

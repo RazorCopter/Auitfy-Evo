@@ -7,6 +7,7 @@ import copy
 import asyncio
 import os
 import uuid
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock
 
 import pytest
@@ -64,6 +65,27 @@ async def test_real_roundtrip_empty_collections_and_session_job_fencing(db, arch
     assert await db.audit_logs.count_documents({"target_id": result["restore_id"]}) == 1
     # Export the restored state again: generated token epoch must remain BSON-valid.
     await backup.export_archive(db)
+
+
+@pytest.mark.asyncio
+async def test_export_normalizes_historical_dates_without_updating_db(db, archive):
+    evaluation_date = "2026-10-29T13:00:00+01:00"
+    created_at = "2026-10-27T09:00:00Z"
+    archive["collections"]["evaluations"][0]["data_compilazione"] = evaluation_date
+    archive["collections"]["users"][0]["created_at"] = created_at
+    await seed(db, archive)
+
+    encrypted = await backup.export_archive(db)
+    restored = backup.decode_document(backup.decrypt_backup(encrypted))
+
+    assert restored["collections"]["evaluations"][0]["data_compilazione"] == datetime(2026, 10, 29, 12, tzinfo=timezone.utc)
+    assert restored["collections"]["users"][0]["created_at"] == datetime(2026, 10, 27, 9, tzinfo=timezone.utc)
+    assert (await db.evaluations.find_one({}))["data_compilazione"] == evaluation_date
+    assert (await db.users.find_one({}))["created_at"] == created_at
+
+    await db.evaluations.update_one({}, {"$set": {"data_compilazione": "invalid-date"}})
+    with pytest.raises(backup.HTTPException, match="data_compilazione non valida"):
+        await backup.export_archive(db)
 
 
 @pytest.mark.asyncio
