@@ -25,6 +25,12 @@ Baseline dell’audit: `d07527b` (5.7.1). Aggiornamento: 9 dicembre 2026.
 
 ## Messa in esercizio
 
+### Hotfix avvio MongoDB dopo la rebuild
+
+Lo stack e il manifest CI usano ora MongoDB 8.0.38 allo stesso digest. Dalla 8.0.37 MongoDB riconosce le build Ubuntu basate sul kernel upstream 7.0.14 o successivo anche quando il nome versione resta della forma `7.0.0-XX-generic`. Se il kernel effettivo è compreso fra 6.19 e 7.0.13, MongoDB 8.0 richiede un kernel supportato. [Note ufficiali MongoDB](https://www.mongodb.com/docs/v8.0/release-notes/8.0/)
+
+Ridistribuire lo stack esistente con lo stesso nome di progetto e il volume `autify_data`. Verificare che MongoDB elegga il primary e che l’API raggiunga la readiness.
+
 1. Sugli impianti con l’amministratore legacy, impostare un valore casuale e temporaneo in `LEGACY_ADMIN_RESET_PASSWORD` tramite il canale operativo dei segreti. Avviare il backend, completare il cambio richiesto e rimuovere la variabile. Per ripristinare un archivio che contiene solo l’amministratore legacy, configurare il segreto prima del ripristino.
 2. Verificare che il proxy HTTPS raggiunga la porta 8090 con il bind su loopback. Se il proxy sta su un host diverso e usa la porta pubblicata, configurare `AUTIFY_HTTP_BIND` sull’IP dell’interfaccia raggiungibile dal proxy e limitare l’accesso a quell’origine.
 3. Eseguire backup verificato, provisioning e attivazione di `docker-compose.mongo-auth.yml` secondo [SECURITY_OPERATIONS.md](SECURITY_OPERATIONS.md). Verificare accesso autenticato dell’API, rifiuto delle richieste non autenticate al DB e ripristino su una copia isolata.

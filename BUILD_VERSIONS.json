@@ -6,7 +6,7 @@
     "python": "python:3.11.14-slim-bookworm@sha256:65a93d69fa75478d554f4ad27c85c1e69fa184956261b4301ebaf6dbb0a3543d",
     "node": "node:22-alpine",
     "nginx": "nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3",
-    "mongo": "mongo:8.0.34@sha256:b9924c330a8bbc5800fe9c69f04a84e221eca7b28fd049a0354147d9908fa142"
+    "mongo": "mongo:8.0.38@sha256:9441accde1ef1963cd2c03f8b375d0eec1ee087fb5735a4a688023e4f4"
   },
   "verification": "Autify-Evo v5.0.0 manifest (Next.js static export + Nginx + FastAPI + MongoDB)"
 }
