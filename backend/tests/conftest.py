@@ -15,3 +15,15 @@ def valid_license_override():
     app.dependency_overrides[require_valid_license] = _valid_license
     yield
     app.dependency_overrides.pop(require_valid_license, None)
+
+
+@pytest.fixture(autouse=True)
+def terms_previously_acknowledged(request, monkeypatch):
+    """Existing domain suites exercise sessions that have already confirmed the terms."""
+    if "terms_database" in request.fixturenames:
+        return
+
+    async def confirmed(*args, **kwargs):
+        return {"required": False}, None
+
+    monkeypatch.setattr("app.terms_service.operator_status", confirmed)

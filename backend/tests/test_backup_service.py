@@ -42,7 +42,7 @@ def archive(monkeypatch):
     for docs in cols.values():
         for doc in docs:
             doc["_id"] = ObjectId()
-    return {"metadata": {"version": "4.0.2", "schema_version": 2, "database": "autanalysis"}, "collections": cols}
+    return {"metadata": {"version": "4.0.2", "schema_version": 3, "database": "autanalysis"}, "collections": cols}
 
 
 def test_codec_roundtrip_preserves_bson_and_all_collections(archive):
@@ -128,6 +128,8 @@ def test_legacy_requires_complete_old_collection_set_and_converts_dates(archive)
     del archive["metadata"]["schema_version"]
     del archive["collections"]["ai_jobs"]
     del archive["collections"]["notifications"]
+    del archive["collections"]["terms_documents"]
+    del archive["collections"]["terms_acknowledgements"]
     archive["collections"]["evaluations"][0]["data_compilazione"] = "2026-10-29 12:00:00+00:00"
     migrated = backup.validate_document(archive)
     assert migrated["collections"]["ai_jobs"] == []
@@ -273,9 +275,11 @@ def test_c1_07_legacy_idempotent_double_validation(archive):
     del archive["metadata"]["schema_version"]
     del archive["collections"]["ai_jobs"]
     del archive["collections"]["notifications"]
+    del archive["collections"]["terms_documents"]
+    del archive["collections"]["terms_acknowledgements"]
     archive["collections"]["evaluations"][0]["data_compilazione"] = "2026-10-29T12:00:00+00:00"
     v1 = backup.validate_document(archive)
-    assert v1["metadata"]["schema_version"] == 2
+    assert v1["metadata"]["schema_version"] == 3
     assert v1["metadata"]["migrated_from_schema"] == 1
     v2 = backup.validate_document(v1)
     assert v2["collections"]["ai_jobs"] == []
@@ -287,6 +291,8 @@ def test_c1_08_legacy_partial_and_corrupt_rejected(archive):
     del archive["metadata"]["schema_version"]
     del archive["collections"]["ai_jobs"]
     del archive["collections"]["notifications"]
+    del archive["collections"]["terms_documents"]
+    del archive["collections"]["terms_acknowledgements"]
     del archive["collections"]["evaluations"]
     with pytest.raises(HTTPException) as caught:
         backup.validate_document(archive)

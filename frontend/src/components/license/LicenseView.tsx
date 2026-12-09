@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { AboutTermsDialog } from "@/components/shell/AboutTermsDialog";
 import HoldButton from "@/components/kokonutui/hold-button";
 
 interface LicenseViewProps {
@@ -34,6 +35,7 @@ export function LicenseView({
   onActivated,
   onLogout,
 }: LicenseViewProps) {
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [status, setStatus] = useState<LicenseStatus | null>(null);
   const [serverInfo, setServerInfo] = useState<LicenseServerInfo | null>(null);
   const [code, setCode] = useState("");
@@ -307,6 +309,10 @@ export function LicenseView({
           className="mb-6 h-12 w-auto object-contain"
         />
         {content}
+        <Button type="button" variant="ghost" className="mt-3" onClick={() => setAboutOpen(true)}>
+          About &amp; Termini
+        </Button>
+        <AboutTermsDialog open={aboutOpen} onOpenChange={setAboutOpen} />
       </div>
     );
   }

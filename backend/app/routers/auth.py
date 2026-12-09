@@ -84,7 +84,15 @@ async def auth_login(request: Request, payload: LoginRequest):
         user_doc["username"],
         f"Accesso operatore '{user_doc['username']}' con ruolo '{role}'"
     )
+    terms_required = None
+    if not user_doc.get("must_change_password"):
+        from ..terms_service import log_required, operator_status
+        terms, doc = await operator_status(user_doc.get("_id"))
+        terms_required = terms["required"]
+        if terms_required:
+            await log_required(user_doc["_id"], user_doc["username"], doc)
     return {
+        "terms_acknowledgement_required": terms_required,
         "token": token,
         "role": role,
         "ai_enabled": ai_enabled,

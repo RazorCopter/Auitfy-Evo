@@ -4,12 +4,15 @@ from .job_worker import run_worker, ensure_job_indexes
 from .maintenance import maintenance_enabled
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from .routers import auth, patients, evaluations, settings, ai, backup, dashboard, misc, license
-from . import auth as auth_module
+from . import auth as auth_module, terms_service
+from .routers import terms
 from .license_service import ensure_trial_license, require_valid_license
 from .maintenance import BackupMaintenanceMiddleware
 
@@ -22,6 +25,7 @@ async def lifespan(_app: FastAPI):
     await auth_module.ensure_default_admin()
     await ensure_trial_license()
     await ensure_job_indexes()
+    await terms_service.initialize()
     worker = None if maintenance_enabled() else asyncio.create_task(run_worker())
     try:
         yield
@@ -34,7 +38,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Autify API",
     description="API per la piattaforma Multi-Frontend (Admin/Client) Autify di Valutazione Multidimensionale.",
-    version="5.7.2",
+    version="5.8.0",
     lifespan=lifespan,
 )
 
@@ -70,13 +74,19 @@ for module in [auth, patients, evaluations, settings, ai, backup, dashboard, mis
     app.include_router(module.admin_router, prefix="/api/admin", dependencies=dependencies)
     app.include_router(module.client_router, prefix="/api/client", dependencies=dependencies)
 
+app.include_router(terms.router, prefix="/api/admin")
+
+@app.exception_handler(PyMongoError)
+async def database_unavailable(request, exc):
+    return JSONResponse(status_code=503, content={"detail": "Database non disponibile."})
+
+
 @app.get("/", tags=["Health"])
 async def health_check():
     return {"status": "ok", "message": "Autify Backend is running"}
 
 
 from .ai.crypto import SecretConfigurationError, SecretDecryptionError
-from fastapi.responses import JSONResponse
 
 @app.exception_handler(SecretConfigurationError)
 @app.exception_handler(SecretDecryptionError)

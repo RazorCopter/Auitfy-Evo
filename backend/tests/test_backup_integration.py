@@ -91,6 +91,14 @@ async def test_export_normalizes_historical_dates_without_updating_db(db, archiv
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure_collection", BACKUP_COLLECTIONS)
 async def test_real_transaction_rolls_back_failure_in_every_collection(db, archive, monkeypatch, failure_collection):
+    if failure_collection == "terms_acknowledgements":
+        from app.terms_service import bundled_publications
+        doc = next(d for d in bundled_publications() if d["version"] == "2.0")
+        archive["collections"]["terms_documents"] = [doc]
+        archive["collections"]["terms_acknowledgements"] = [{
+            "user_id": "test-operator", "document_id": doc["id"], "terms_version": doc["version"],
+            "terms_document_hash": doc["sha256"], "acknowledged_at": datetime.now(timezone.utc),
+        }]
     await seed(db, archive)
     before = await dump(db)
     changed = copy.deepcopy(archive)
@@ -101,6 +109,12 @@ async def test_real_transaction_rolls_back_failure_in_every_collection(db, archi
             raise OperationFailure("synthetic injected failure", code=2)
         return await original(self, docs, *args, **kwargs)
     monkeypatch.setattr(AsyncIOMotorCollection, "insert_many", fail)
+    original_one = AsyncIOMotorCollection.insert_one
+    async def fail_one(self, doc, *args, **kwargs):
+        if self.database.name == db.name and self.name == failure_collection and kwargs.get("session"):
+            raise OperationFailure("synthetic injected failure", code=2)
+        return await original_one(self, doc, *args, **kwargs)
+    monkeypatch.setattr(AsyncIOMotorCollection, "insert_one", fail_one)
     with pytest.raises(Exception) as caught:
         await backup.restore_document(db, changed, "admin", maintenance=True)
     assert caught.value.status_code == 503

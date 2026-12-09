@@ -26,12 +26,17 @@ from .database import BACKUP_COLLECTIONS
 from .expiry import utc_date
 from .models import Patient, Evaluation, Scale, AiAnalysis
 from .version import APP_VERSION
+from .terms_service import bundled_publications, publish, validate_publication
 
 MAGIC = b"AUTIFY-BACKUP-2\n"
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_PAYLOAD_BYTES = MAX_ARCHIVE_BYTES - 4096
-LEGACY_COLLECTIONS = set(BACKUP_COLLECTIONS) - {"ai_jobs", "notifications"}
+TERMS_COLLECTIONS = {"terms_documents", "terms_acknowledgements"}
+SCHEMA_2_COLLECTIONS = set(BACKUP_COLLECTIONS) - TERMS_COLLECTIONS
+LEGACY_COLLECTIONS = SCHEMA_2_COLLECTIONS - {"ai_jobs", "notifications"}
 DATE_FIELDS = {
+    "terms_documents": ("published_at", "effective_at"),
+    "terms_acknowledgements": ("acknowledged_at",),
     "evaluations": ("data_compilazione",),
     "users": ("created_at", "updated_at"),
     "ai_analyses": ("timestamp", "reviewed_at"),
@@ -133,18 +138,20 @@ def validate_document(document, *, from_database=False):
     if not isinstance(meta, dict) or not isinstance(meta.get("version"), str):
         invalid("Metadata/versione backup mancanti.")
     schema = meta.get("schema_version", 1)
-    if type(schema) is not int or schema not in (1, 2):
+    if type(schema) is not int or schema not in (1, 2, 3):
         invalid("Versione formato backup non supportata.")
     collections = document.get("collections")
     if not isinstance(collections, dict):
         invalid("collections deve essere un oggetto.")
-    expected = set(BACKUP_COLLECTIONS) if schema == 2 else LEGACY_COLLECTIONS
+    expected = {1: LEGACY_COLLECTIONS, 2: SCHEMA_2_COLLECTIONS, 3: set(BACKUP_COLLECTIONS)}[schema]
     if set(collections) != expected:
         invalid("Backup incompleto o collection sconosciute: richiesto l'intero archivio della versione indicata.")
-    if schema == 2 and meta.get("database") != "autanalysis":
+    if schema >= 2 and meta.get("database") != "autanalysis":
         invalid("Database del backup non riconosciuto.")
     if schema == 1:
         collections.update(ai_jobs=[], notifications=[])
+    if schema < 3:
+        collections.update(terms_documents=[], terms_acknowledgements=[])
 
     identifiers = {name: set() for name in BACKUP_COLLECTIONS}
     required = {
@@ -153,6 +160,8 @@ def validate_document(document, *, from_database=False):
         "ai_analyses": ("id", "id_paziente"), "ai_jobs": ("id", "username", "status"),
         "notifications": ("id", "username", "message"), "licenses": ("id", "instance_id", "status", "plan"),
         "audit_logs": ("azione", "operatore"),
+        "terms_documents": ("id", "version", "sha256", "markdown"),
+        "terms_acknowledgements": ("user_id", "document_id", "terms_document_hash", "terms_version"),
     }
     models = {"patients": Patient, "evaluations": Evaluation, "scales": Scale, "ai_analyses": AiAnalysis}
     for name, docs in collections.items():
@@ -167,13 +176,15 @@ def validate_document(document, *, from_database=False):
                 if not isinstance(doc.get(field), str) or not doc[field].strip():
                     invalid(f"{label}: campo {field} mancante/non valido.")
             mandatory_dates = {
+                "terms_acknowledgements": "acknowledged_at",
                 "evaluations": "data_compilazione", "ai_analyses": "timestamp",
                 "ai_jobs": "created_at", "notifications": "created_at", "audit_logs": "timestamp",
             }
             if name in mandatory_dates and doc.get(mandatory_dates[name]) is None:
                 invalid(f"{label}: data obbligatoria mancante.")
             if name != "audit_logs":
-                ident = doc[required[name][0]]
+                ident = ((doc["user_id"], doc["document_id"]) if name == "terms_acknowledgements"
+                         else doc[required[name][0]])
                 if ident in identifiers[name]:
                     invalid(f"{label}: identificativo duplicato.")
                 identifiers[name].add(ident)
@@ -268,6 +279,19 @@ def validate_document(document, *, from_database=False):
                                          "unavailable_evaluation_ids": missing}
             if name == "notifications" and doc.get("job_id") and doc["job_id"] not in identifiers["ai_jobs"]:
                 invalid("Notifica con riferimento job inesistente.")
+    publications = {doc["id"]: doc for doc in collections["terms_documents"]}
+    bundled = {doc["id"]: doc for doc in bundled_publications()}
+    for doc in publications.values():
+        if not validate_publication(doc):
+            invalid("Documento dei termini non integro.")
+        if doc["id"] in bundled and {k: v for k, v in doc.items() if k != "_id"} != bundled[doc["id"]]:
+            invalid("Il backup altera una versione ufficiale dei termini.")
+    for entry in collections["terms_acknowledgements"]:
+        doc = publications.get(entry["document_id"])
+        if (not doc or doc["state"] != "published" or entry["terms_version"] != doc["version"]
+                or entry["terms_document_hash"] != doc["sha256"]
+                or entry["acknowledged_at"] < doc["effective_at"]):
+            invalid("Presa visione con riferimento ai termini non valido.")
     # Validate encrypted settings before deleting anything; never silently lose provider keys.
     def check_secrets(value):
         if isinstance(value, dict):
@@ -280,10 +304,8 @@ def validate_document(document, *, from_database=False):
                 invalid("Chiave IA incompatibile: configurare la chiave originale prima del ripristino.")
     for settings in collections["settings"]:
         check_secrets(settings.get("ai", {}))
-    if schema == 1:
-        # The decoder and restore both validate. Return a fully migrated document
-        # so a second validation uses the ten-collection contract and BSON dates.
-        meta.update(schema_version=2, database="autanalysis", migrated_from_schema=1)
+    if schema < 3:
+        meta.update(schema_version=3, database="autanalysis", migrated_from_schema=schema)
     return document
 
 
@@ -314,7 +336,7 @@ async def export_archive(db):
                 docs.append(doc)
             collections[name] = docs
         return {
-            "metadata": {"schema_version": 2, "version": APP_VERSION, "database": "autanalysis",
+            "metadata": {"schema_version": 3, "version": APP_VERSION, "database": "autanalysis",
                          "exported_at": datetime.now(timezone.utc), "backup_id": str(uuid.uuid4())},
             "collections": collections,
         }
@@ -344,6 +366,10 @@ async def restore_document(db, document, username, *, maintenance):
             ):
                 raise HTTPException(422, "Configurare LEGACY_ADMIN_RESET_PASSWORD prima di ripristinare questo archivio.")
             user.update(reset)
+    official = bundled_publications()
+    known_ids = {doc["id"] for doc in official}
+    if any(doc["id"] not in known_ids for doc in document["collections"]["terms_documents"]):
+        raise HTTPException(422, "Aggiornare Autify a una release che includa tutte le versioni ufficiali del backup.")
     restore_id = str(uuid.uuid4())
     counts = {name: len(document["collections"][name]) for name in BACKUP_COLLECTIONS}
 
@@ -369,10 +395,20 @@ async def restore_document(db, document, username, *, maintenance):
                            error_message="Elaborazione interrotta dal ripristino; riavviare esplicitamente.")
             for transient_field in ("attachment", "user_prompt", "system_prompt"):
                 job.pop(transient_field, None)
+        publication_actions = ["TERMS_PUBLISHED", "TERMS_ARCHIVED", "TERMS_VERSION_CHANGED"]
+        restored_events = {(log["azione"], log.get("target_id")) for log in incoming["audit_logs"]
+                           if log["azione"] in publication_actions and isinstance(log.get("target_id"), str)}
+        async for log in db.audit_logs.find({"azione": {"$in": publication_actions}, "operatore": "system"},
+                                            session=session):
+            if (log["azione"], log.get("target_id")) not in restored_events:
+                incoming["audit_logs"].append({k: v for k, v in log.items() if k != "_id"})
         for name in BACKUP_COLLECTIONS:
+            if name == "terms_documents":
+                continue
             await db[name].delete_many({}, session=session)
             if incoming[name]:
                 await db[name].insert_many(incoming[name], session=session)
+        await publish(db, official, session)
         await db["audit_logs"].insert_one({**audit_event("IMPORT_DATABASE", username, "Ripristino atomico completato", restore_id),
                                              "collections": counts}, session=session)
 

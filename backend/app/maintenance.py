@@ -24,6 +24,7 @@ class BackupMaintenanceMiddleware:
         allowed = {
             ("GET", "/"), ("GET", "/health/ready"), ("GET", "/api/health/ready"), ("POST", "/api/admin/auth/login"),
             ("POST", "/api/admin/auth/change-password"),
+            ("GET", "/api/admin/terms/current"),
             ("GET", "/api/admin/license/status"), ("GET", "/api/admin/settings"),
             ("GET", "/api/admin/users"), ("GET", "/api/admin/export-db"),
             ("POST", "/api/admin/import-db"), ("GET", "/api/admin/audit-logs"),

@@ -108,6 +108,18 @@ def decode_access_token(token: str) -> dict:
 
 # ── Dependency FastAPI ───────────────────────────────────────────────────────
 
+TERMS_EXEMPT_ROUTES = {
+    ("POST", "/api/admin/auth/change-password"),
+    ("GET", "/api/admin/terms/current"),
+    ("POST", "/api/admin/terms/acknowledge"),
+    ("GET", "/api/admin/license/status"),
+    ("GET", "/api/admin/license/server-info"),
+    ("POST", "/api/admin/license/activate"),
+    ("GET", "/api/admin/export-db"),
+    ("POST", "/api/admin/import-db"),
+}
+
+
 async def verify_auth(request: Request) -> dict:
     """
     Dependency FastAPI: estrae il JWT dall'header Authorization, inietta
@@ -155,6 +167,16 @@ async def verify_auth(request: Request) -> dict:
             })
         if user.get("role") not in ("admin", "viewer"):
             raise HTTPException(401, "Profilo operatore non valido.")
+
+        if (request.method, request.scope["path"]) not in TERMS_EXEMPT_ROUTES:
+            from .terms_service import log_required, operator_status
+            terms, doc = await operator_status(user.get("_id"))
+            if terms["required"]:
+                await log_required(user["_id"], username, doc)
+                raise HTTPException(403, detail={
+                    "code": "terms_acknowledgement_required",
+                    "message": "Conferma la presa visione dei Termini e Condizioni.",
+                })
 
         return {
             "username": username,

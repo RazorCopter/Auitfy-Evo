@@ -25,9 +25,12 @@ ai_jobs_collection = database.get_collection("ai_jobs")
 notifications_collection = database.get_collection("notifications")
 audit_logs_collection = database.get_collection("audit_logs")
 licenses_collection = database.get_collection("licenses")
+terms_documents_collection = database.get_collection("terms_documents")
+terms_acknowledgements_collection = database.get_collection("terms_acknowledgements")
 
 # Registro unico del contratto backup. Aggiungere qui ogni nuova collection.
 BACKUP_COLLECTIONS = (
     "patients", "evaluations", "scales", "users", "settings",
     "ai_analyses", "ai_jobs", "notifications", "audit_logs", "licenses",
+    "terms_documents", "terms_acknowledgements",
 )

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { autifyApi, onUnauthorized } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { autifyApi, onTermsRequired, onUnauthorized } from "@/lib/api";
 import { clearAuthSession, getAuthSession } from "@/lib/auth/session";
+import { applyThemeModeToDom, loadThemeMode } from "@/lib/theme/background";
 import type {
   AINotification,
   AuthSession,
@@ -11,6 +12,8 @@ import type {
   SemanticPatientFilter,
 } from "@/lib/types";
 import { AppShell, type AppTabId } from "@/components/shell/AppShell";
+import { TermsGate } from "@/components/terms/TermsGate";
+import { termsApi, type TermsStatus } from "@/components/terms/terms-api";
 import { LoginView } from "@/components/auth/LoginView";
 import { LicenseView } from "@/components/license/LicenseView";
 import { DashboardView } from "@/components/dashboard/DashboardView";
@@ -31,6 +34,8 @@ export default function HomePage() {
     null
   );
   const [licenseUnavailable, setLicenseUnavailable] = useState(false);
+  const [terms, setTerms] = useState<TermsStatus | null>(null);
+  const termsRequest = useRef(0);
   const [activeTab, setActiveTab] = useState<AppTabId>("dashboard");
 
   // Cross-tab context
@@ -64,6 +69,18 @@ export default function HomePage() {
     }
   }, []);
 
+  const invalidateTermsRequest = useCallback(() => { termsRequest.current++; }, []);
+
+  const checkTerms = useCallback(async () => {
+    const request = ++termsRequest.current;
+    try {
+      const current = await termsApi.current();
+      if (request === termsRequest.current) setTerms(current);
+    } catch {
+      if (request === termsRequest.current) setTerms(null);
+    }
+  }, []);
+
   const refreshNotifications = useCallback(async () => {
     try {
       const [list, countRes] = await Promise.all([
@@ -78,7 +95,14 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    applyThemeModeToDom(loadThemeMode());
+    const stopTermsEvents = onTermsRequired(() => {
+      setTerms(null);
+      void checkTerms();
+    });
     const unsub = onUnauthorized(() => {
+      invalidateTermsRequest();
+      setTerms(null);
       setSession(null);
       setLicenseStatus(null);
     });
@@ -91,30 +115,42 @@ export default function HomePage() {
         return;
       }
       setSession(current);
-      await checkLicense();
-      await refreshNotifications();
+      await Promise.all([checkLicense(), checkTerms()]);
       setBooting(false);
     };
 
     init();
-    return unsub;
-  }, [checkLicense, refreshNotifications]);
+    return () => {
+      unsub();
+      stopTermsEvents();
+      invalidateTermsRequest();
+    };
+  }, [checkLicense, checkTerms, invalidateTermsRequest]);
 
   useEffect(() => {
-    if (!session || !licenseStatus?.valid) return;
+    if (booting || !session) return;
+    const timer = setInterval(checkTerms, 15_000);
+    return () => clearInterval(timer);
+  }, [booting, session, checkTerms]);
+
+  const termsCleared = terms !== null && !terms.required;
+  useEffect(() => {
+    if (booting || !session || !licenseStatus?.valid || !termsCleared) return;
+    void refreshNotifications();
     const timer = setInterval(refreshNotifications, 15_000);
     return () => clearInterval(timer);
-  }, [session, licenseStatus?.valid, refreshNotifications]);
+  }, [booting, session, licenseStatus?.valid, refreshNotifications, termsCleared]);
 
   const handleAuthenticated = async (newSession: AuthSession) => {
     setSession(newSession);
     setBooting(true);
-    await checkLicense();
-    await refreshNotifications();
+    await Promise.all([checkLicense(), checkTerms()]);
     setBooting(false);
   };
 
   const handleLogout = () => {
+    invalidateTermsRequest();
+    setTerms(null);
     clearAuthSession();
     setSession(null);
     setLicenseStatus(null);
@@ -146,6 +182,23 @@ export default function HomePage() {
   }
 
   const isAdmin = session.role === "admin";
+
+  if (!termsCleared) {
+    return <TermsGate
+      key={terms?.document.id}
+      status={terms}
+      isAdmin={isAdmin}
+      onContinue={(confirmed) => {
+        if (getAuthSession()?.token !== session.token) return;
+        invalidateTermsRequest();
+        setTerms(confirmed);
+        void checkTerms();
+      }}
+      onRetry={() => void checkTerms()}
+      onLogout={handleLogout}
+      onRecovery={() => autifyApi.exportDatabase("autify-recovery.enc").then(() => undefined)}
+    />;
+  }
 
   return (
     <AppShell

@@ -37,6 +37,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { TermsAdminPanel } from "@/components/terms/TermsAdminPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface SettingsViewProps {
@@ -409,6 +410,9 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
               Backup &amp; Ripristino
             </TabsTrigger>
           )}
+          {isAdmin && <TabsTrigger value="terms" className="rounded-xl text-xs font-bold">
+            Termini e Condizioni
+          </TabsTrigger>}
           <TabsTrigger value="license" className="gap-1.5 rounded-xl text-xs font-bold">
             <ShieldCheck className="h-3.5 w-3.5" />
             Licenza
@@ -1010,6 +1014,7 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
         )}
 
         {/* TAB LICENZA */}
+        {isAdmin && <TabsContent value="terms"><TermsAdminPanel /></TabsContent>}
         <TabsContent value="license">
           <LicenseView isAdmin={isAdmin} />
         </TabsContent>

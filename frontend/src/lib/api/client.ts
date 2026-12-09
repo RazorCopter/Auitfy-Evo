@@ -34,6 +34,13 @@ type AuditDegradedListener = (correlationId: string | null) => void;
 type UnauthorizedListener = () => void;
 
 const auditListeners = new Set<AuditDegradedListener>();
+const termsListeners = new Set<() => void>();
+
+export function onTermsRequired(listener: () => void): () => void {
+  termsListeners.add(listener);
+  return () => termsListeners.delete(listener);
+}
+
 const unauthorizedListeners = new Set<UnauthorizedListener>();
 
 export function onAuditDegraded(listener: AuditDegradedListener): () => void {
@@ -64,6 +71,12 @@ async function parseErrorDetail(res: Response): Promise<string> {
   try {
     const data = await res.json();
     if (typeof data?.detail === "string") return data.detail;
+    if (typeof data?.detail?.message === "string") {
+      if (res.status === 403 && data.detail.code === "terms_acknowledgement_required") {
+        termsListeners.forEach((listener) => listener());
+      }
+      return data.detail.message;
+    }
     if (Array.isArray(data?.detail)) {
       return data.detail
         .map((item: { msg?: string }) => item.msg ?? JSON.stringify(item))

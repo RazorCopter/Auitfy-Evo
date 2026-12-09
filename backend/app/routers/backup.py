@@ -45,7 +45,7 @@ client_router = APIRouter(dependencies=[Depends(verify_auth)])
 # ==========================================
 
 from ..backup_service import (
-    MAX_ARCHIVE_BYTES, decode_document, decrypt_backup, encrypt_backup,
+    MAGIC, MAX_ARCHIVE_BYTES, decode_document, decrypt_backup, encrypt_backup,
     export_archive, restore_document,
 )
 from ..database import database
@@ -84,6 +84,10 @@ async def import_database(request: Request, auth: dict = Depends(verify_auth)):
         raise HTTPException(413, "Il backup supera il limite di 64 MiB.")
     payload = decrypt_backup(content) if filename.endswith(".enc") else content
     document = decode_document(payload)
+    if not content.startswith(MAGIC) and any(
+        document["collections"][name] for name in ("terms_documents", "terms_acknowledgements")
+    ):
+        raise HTTPException(422, "Per importare il registro dei termini serve un backup cifrato autentico.")
     try:
         result = await restore_document(database, document, auth["username"], maintenance=maintenance_enabled())
     except PyMongoError as exc:

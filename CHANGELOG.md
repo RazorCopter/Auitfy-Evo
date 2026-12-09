@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.8.0] - 2026-12-09
+
+- Pubblicati i Termini e Condizioni 2.0 con verifica SHA-256, presa visione persistente e controllo sulle API anche per le sessioni già attive.
+- Aggiornati About & Termini e le impostazioni amministrative con documento integrale, storico, registro, KPI e CSV.
+- Esteso il backup cifrato allo schema 3 con ripristino delle conferme e supporto agli archivi degli schemi 1 e 2.
+
 ## [5.7.2] - 2026-12-09
 
 - Correzioni dell’audit su autenticazione, sessioni, upload, backup, compilazione SIS, scadenze e verifica della connessione.

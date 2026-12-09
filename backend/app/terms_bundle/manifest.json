@@ -1,0 +1,17 @@
+[
+  {
+    "version": "legacy-2026-05-28",
+    "state": "archived",
+    "published_at": "2026-05-28T00:00:00Z",
+    "effective_at": null,
+    "requires_acknowledgement": false,
+    "sha256": "57a7d4698dcb271b90135a498c03f63ce21c0b4265706c20f4c2ea09c57a78ef"
+  },
+  {
+    "version": "2.0",
+    "published_at": "2026-12-09T00:00:00Z",
+    "effective_at": "2026-12-09T00:00:00Z",
+    "requires_acknowledgement": true,
+    "sha256": "a641da7879fd5431caa1bb14e34a93b80616a22f60a3f73cf240ffa7bc0ee411"
+  }
+]
