@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.7.2] - 2026-12-09
+
+- Correzioni dell’audit su autenticazione, sessioni, upload, backup, compilazione SIS, scadenze e verifica della connessione.
+- Aggiornati immagini e lock delle dipendenze. Tracciamento e procedura operativa in [AUDIT_FIXES.md](AUDIT_FIXES.md).
+
 ## [5.7.1] - 2026-12-09 (Autify-Evo — Sfondi Dark dedicati Architectural Glass & Seta Astratta)
 
 ### Added

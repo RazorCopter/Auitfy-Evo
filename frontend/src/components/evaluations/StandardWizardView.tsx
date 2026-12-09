@@ -1,5 +1,7 @@
 "use client";
 
+import { todayInRome } from "@/lib/evaluation-date";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -54,9 +56,7 @@ export function StandardWizardView({
   const [phase, setPhase] = useState<"preliminary" | "demographics" | "questions">(
     "preliminary"
   );
-  const [compileDate, setCompileDate] = useState(() =>
-    new Date().toISOString().slice(0, 10)
-  );
+  const [compileDate, setCompileDate] = useState(todayInRome);
   const [operatorName, setOperatorName] = useState(defaultOperator);
   const [intervieweeName, setIntervieweeName] = useState("");
   const [demographics, setDemographics] = useState<DemographicsData>({});

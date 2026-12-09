@@ -1,4 +1,5 @@
 from ..security import safe_csv_cell
+from ..uploads import UPLOAD_OPENAPI, upload_file
 import logging
 from fastapi import APIRouter, HTTPException, status, UploadFile, File, Header, Depends, Request, Query
 from slowapi import Limiter
@@ -68,14 +69,17 @@ async def export_database(auth: dict = Depends(verify_auth)):
                                       "Cache-Control": "no-store"})
 
 
-@admin_router.post("/import-db", tags=["Admin - Database"])
-async def import_database(file: UploadFile = File(...), auth: dict = Depends(verify_auth)):
+@admin_router.post("/import-db", tags=["Admin - Database"], openapi_extra=UPLOAD_OPENAPI)
+async def import_database(request: Request, auth: dict = Depends(verify_auth)):
     if auth["role"] != "admin":
         raise HTTPException(403, "Solo l'admin può importare il database")
-    filename = (file.filename or "").lower()
-    if not filename.endswith((".json", ".enc")):
-        raise HTTPException(400, "Il file deve essere .json o .enc")
-    content = await file.read(MAX_ARCHIVE_BYTES + 1)
+    if not maintenance_enabled():
+        raise HTTPException(409, "Il ripristino richiede la modalità manutenzione")
+    async with upload_file(request, MAX_ARCHIVE_BYTES) as file:
+        filename = (file.filename or "").lower()
+        if not filename.endswith((".json", ".enc")):
+            raise HTTPException(400, "Il file deve essere .json o .enc")
+        content = await file.read(MAX_ARCHIVE_BYTES + 1)
     if len(content) > MAX_ARCHIVE_BYTES:
         raise HTTPException(413, "Il backup supera il limite di 64 MiB.")
     payload = decrypt_backup(content) if filename.endswith(".enc") else content

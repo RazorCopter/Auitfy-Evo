@@ -1,15 +1,15 @@
 "use client";
 
+import { todayInRome } from "@/lib/evaluation-date";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  GripVertical,
   Save,
   ShieldAlert,
 } from "lucide-react";
-import { Reorder } from "motion/react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
 import type { Answer, Patient, Scale, ScaleSection, SISItemResponse } from "@/lib/types";
@@ -89,9 +89,7 @@ export function SisWizardView({
   const [macroStep, setMacroStep] = useState(0);
 
   // Intake
-  const [compileDate, setCompileDate] = useState(() =>
-    new Date().toISOString().slice(0, 10)
-  );
+  const [compileDate, setCompileDate] = useState(todayInRome);
   const [operatorName, setOperatorName] = useState(defaultOperator);
   const [intervieweeName, setIntervieweeName] = useState("");
   const [livelloAssistenza, setLivelloAssistenza] = useState("");
@@ -103,10 +101,9 @@ export function SisWizardView({
   const [inf2Relazione, setInf2Relazione] = useState("");
 
   // Answers: itemKey -> {F,D,T} oppure number (Sez 3)
-  const [fdtAnswers, setFdtAnswers] = useState<Record<string, SISItemResponse>>({});
+  const [fdtAnswers, setFdtAnswers] = useState<Record<string, Partial<SISItemResponse>>>({});
   const [sez3Answers, setSez3Answers] = useState<Record<string, number>>({});
   const [sez3Confirmed, setSez3Confirmed] = useState(false);
-  const [top4Order, setTop4Order] = useState<string[]>([]);
 
   useEffect(() => {
     if (Object.keys(fdtAnswers).length === 0 && Object.keys(sez3Answers).length === 0) {
@@ -174,25 +171,10 @@ export function SisWizardView({
     return { sec1Subscales: subs, sec2Sections: s2, sec3Sections: s3 };
   }, [scale]);
 
-  // Popola Top-4 iniziale dagli item di Sez 2 quando disponibili
-  useEffect(() => {
-    const sec2Keys = sec2Sections.flatMap((sec) =>
-      sec.domande.map((q) => q.codice || q.id_domanda)
-    );
-    if (sec2Keys.length > 0 && top4Order.length === 0) {
-      setTop4Order(sec2Keys.slice(0, 6));
-    }
-  }, [sec2Sections, top4Order.length]);
-
-  const sec2QuestionMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const sec of sec2Sections) {
-      for (const q of sec.domande) {
-        map[q.codice || q.id_domanda] = q.testo_domanda;
-      }
-    }
-    return map;
-  }, [sec2Sections]);
+  const isComplete = (section: ScaleSection) => section.domande.every((q) => {
+    const answer = fdtAnswers[q.codice || q.id_domanda];
+    return answer?.F !== undefined && answer.D !== undefined && answer.T !== undefined;
+  });
 
   const updateFdt = (
     key: string,
@@ -200,13 +182,25 @@ export function SisWizardView({
     val: number
   ) => {
     setFdtAnswers((prev) => {
-      const current = prev[key] ?? { F: 0, D: 0, T: 0 };
+      const current = prev[key];
       return { ...prev, [key]: { ...current, [dim]: val } };
     });
   };
 
   const handleSubmit = async () => {
     if (!scale) return;
+    if (!sec1Subscales.every(isComplete) || !sec2Sections.every(isComplete)) {
+      toast.warning("Seleziona frequenza, durata e tipo di sostegno per ogni item.");
+      setMacroStep(sec1Subscales.every(isComplete) ? 2 : 1);
+      return;
+    }
+    if (sec3Sections.some((section) => section.domande.some(
+      (q) => sez3Answers[q.codice || q.id_domanda] === undefined
+    ))) {
+      toast.warning("Seleziona un valore per ogni item della Sezione 3.");
+      setMacroStep(3);
+      return;
+    }
     if (!sez3Confirmed && sec3Sections.length > 0) {
       toast.warning(
         "Conferma la verifica della Sezione 3 (Bisogni non ordinari) prima di salvare."
@@ -222,8 +216,7 @@ export function SisWizardView({
       for (const sec of [...sec1Subscales, ...sec2Sections]) {
         for (const q of sec.domande) {
           const key = q.codice || q.id_domanda;
-          const val = fdtAnswers[key] ?? { F: 0, D: 0, T: 0 };
-          risposte.push({ codice_domanda: key, punteggio: val });
+          risposte.push({ codice_domanda: key, punteggio: fdtAnswers[key] as SISItemResponse });
         }
       }
 
@@ -232,7 +225,7 @@ export function SisWizardView({
           const key = q.codice || q.id_domanda;
           risposte.push({
             codice_domanda: key,
-            punteggio: sez3Answers[key] ?? 0,
+            punteggio: sez3Answers[key],
           });
         }
       }
@@ -258,7 +251,6 @@ export function SisWizardView({
               ? { nome: inf2Nome, relazione: inf2Relazione }
               : null,
           sez3_confermata: sez3Confirmed,
-          sezione_2_top4: top4Order.slice(0, 4),
         },
         risposte,
       });
@@ -304,7 +296,7 @@ export function SisWizardView({
           </h3>
           {sec.domande.map((q) => {
             const key = q.codice || q.id_domanda;
-            const current = fdtAnswers[key] ?? { F: 0, D: 0, T: 0 };
+            const current = fdtAnswers[key] ?? {};
             return (
               <div
                 key={key}
@@ -347,7 +339,7 @@ export function SisWizardView({
                           })}
                         </div>
                         <p className="text-[10px] text-muted-foreground truncate">
-                          {dim.legend[current[dim.key]] ?? ""}
+                          {dim.legend[current[dim.key] ?? -1] ?? ""}
                         </p>
                       </div>
                     );
@@ -584,7 +576,7 @@ export function SisWizardView({
                 </h3>
                 {sec.domande.map((q) => {
                   const key = q.codice || q.id_domanda;
-                  const val = sez3Answers[key] ?? 0;
+                  const val = sez3Answers[key];
                   return (
                     <div
                       key={key}
@@ -603,12 +595,13 @@ export function SisWizardView({
                           <button
                             key={opt.v}
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              setSez3Confirmed(false);
                               setSez3Answers((prev) => ({
                                 ...prev,
                                 [key]: opt.v,
-                              }))
-                            }
+                              }));
+                            }}
                             className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
                               val === opt.v
                                 ? "border-primary bg-primary text-white"
@@ -650,35 +643,6 @@ export function SisWizardView({
                 prime 4 verranno evidenziate nell&apos;analisi).
               </p>
             </div>
-
-            {top4Order.length > 0 && (
-              <Reorder.Group
-                axis="y"
-                values={top4Order}
-                onReorder={setTop4Order}
-                className="space-y-2"
-              >
-                {top4Order.map((key, idx) => (
-                  <Reorder.Item
-                    key={key}
-                    value={key}
-                    className={`flex cursor-grab active:cursor-grabbing items-center gap-3 rounded-2xl border p-3.5 ${
-                      idx < 4
-                        ? "border-primary/40 bg-primary/[0.04]"
-                        : "border-border bg-card"
-                    }`}
-                  >
-                    <GripVertical className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <Badge variant={idx < 4 ? "default" : "secondary"}>
-                      #{idx + 1}
-                    </Badge>
-                    <span className="text-sm font-semibold text-foreground">
-                      {sec2QuestionMap[key] ?? key}
-                    </span>
-                  </Reorder.Item>
-                ))}
-              </Reorder.Group>
-            )}
 
             <div className="rounded-2xl border border-border bg-secondary/40 p-4 text-xs space-y-1">
               <p className="font-bold text-foreground flex items-center gap-1.5">

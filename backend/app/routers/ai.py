@@ -307,6 +307,11 @@ def _public_notification(document: dict) -> dict:
     }
 
 
+def _owner_filter(auth: dict) -> dict:
+    return {"username": auth["username"],
+            "owner_account_id": {"$in": [auth.get("account_id"), None]}}
+
+
 @admin_router.post("/ai/analyze", response_model=AIAnalyzeResponse, status_code=status.HTTP_202_ACCEPTED, tags=["Admin - AI Analyses"])
 @_limiter.limit("20/minute")
 async def analyze_evaluation(
@@ -335,6 +340,7 @@ async def analyze_evaluation(
     await enqueue({
         "id": job_id,
         "username": username,
+        "owner_account_id": auth.get("account_id"),
         "owner_token_version": auth["token_version"],
         "parent_mongo_id": captured["parent_mongo_id"],
         "id_paziente": patient_id,
@@ -360,13 +366,13 @@ async def analyze_evaluation(
 
 @admin_router.get("/ai/jobs", response_model=List[AIJobDetail], tags=["Admin - AI Jobs"])
 async def list_ai_jobs(limit: int = Query(30, ge=1, le=100), auth: dict = Depends(verify_auth)):
-    documents = await ai_jobs_collection.find({"username": auth["username"]}).sort("created_at", -1).limit(limit).to_list(length=limit)
+    documents = await ai_jobs_collection.find(_owner_filter(auth)).sort("created_at", -1).limit(limit).to_list(length=limit)
     return [_public_job(document) for document in documents]
 
 
 @admin_router.get("/ai/jobs/{job_id}", response_model=AIJobDetail, tags=["Admin - AI Jobs"])
 async def get_ai_job(job_id: str, auth: dict = Depends(verify_auth)):
-    document = await ai_jobs_collection.find_one({"id": job_id, "username": auth["username"]})
+    document = await ai_jobs_collection.find_one({"id": job_id, **_owner_filter(auth)})
     if not document:
         raise HTTPException(status_code=404, detail="Job IA non trovato")
     return _public_job(document)
@@ -374,20 +380,20 @@ async def get_ai_job(job_id: str, auth: dict = Depends(verify_auth)):
 
 @admin_router.get("/notifications", response_model=List[AINotification], tags=["Admin - Notifications"])
 async def list_notifications(limit: int = Query(50, ge=1, le=100), auth: dict = Depends(verify_auth)):
-    documents = await notifications_collection.find({"username": auth["username"]}).sort("created_at", -1).limit(limit).to_list(length=limit)
+    documents = await notifications_collection.find(_owner_filter(auth)).sort("created_at", -1).limit(limit).to_list(length=limit)
     return [_public_notification(document) for document in documents]
 
 
 @admin_router.get("/notifications/unread-count", response_model=AINotificationUnreadCount, tags=["Admin - Notifications"])
 async def unread_notification_count(auth: dict = Depends(verify_auth)):
-    count = await notifications_collection.count_documents({"username": auth["username"], "read": False})
+    count = await notifications_collection.count_documents({**_owner_filter(auth), "read": False})
     return AINotificationUnreadCount(unread_count=count)
 
 
 @admin_router.post("/notifications/{notification_id}/read", response_model=AINotification, tags=["Admin - Notifications"])
 async def mark_notification_read(notification_id: str, auth: dict = Depends(verify_auth)):
     document = await notifications_collection.find_one_and_update(
-        {"id": notification_id, "username": auth["username"]},
+        {"id": notification_id, **_owner_filter(auth)},
         {"$set": {"read": True, "read_at": datetime.now(timezone.utc)}},
         return_document=True,
     )
@@ -399,7 +405,7 @@ async def mark_notification_read(notification_id: str, auth: dict = Depends(veri
 @admin_router.post("/notifications/read-all", tags=["Admin - Notifications"])
 async def mark_all_notifications_read(auth: dict = Depends(verify_auth)):
     result = await notifications_collection.update_many(
-        {"username": auth["username"], "read": False},
+        {**_owner_filter(auth), "read": False},
         {"$set": {"read": True, "read_at": datetime.now(timezone.utc)}},
     )
     return {"updated": result.modified_count}

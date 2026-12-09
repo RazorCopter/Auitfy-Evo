@@ -1,6 +1,6 @@
 {
   "name": "autify-evo-frontend",
-  "version": "5.7.1",
+  "version": "5.7.2",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -44,5 +44,10 @@
     "eslint-config-next": "^15.3.2",
     "tailwindcss": "^4.1.7",
     "typescript": "^5.8.3"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "8.5.34"
+    }
   }
 }

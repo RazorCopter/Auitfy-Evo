@@ -12,7 +12,7 @@ from typing import List, Optional
 from bson import ObjectId
 import httpx
 from ..models import Scale, Evaluation, Patient, PaginatedPatients, AppSettings, Section, Question, Option, DOMINI_POS, AggregatedEvaluation, EvaluationUpdateRequest, AiAnalysis, AiAnalysisCreate, AiAnalysisUpdate, AiAnalysisRequest, AiPdfRequest, UserCreate, UserUpdate, AuditLogCreate, AuditLogResponse
-from ..database import evaluations_collection, settings_collection, patients_collection, scales_collection, users_collection, ai_analyses_collection, audit_logs_collection
+from ..database import evaluations_collection, settings_collection, patients_collection, scales_collection, users_collection, ai_analyses_collection, audit_logs_collection, ai_jobs_collection, notifications_collection
 from ..pdf_generator import generate_evaluation_pdf, generate_ai_analysis_pdf
 from ..analytics import compute_psychometric_analysis, compute_direct_scores, build_domain_map, calcola_punteggi_sis
 from datetime import datetime, timezone, timedelta
@@ -64,16 +64,9 @@ async def auth_login(request: Request, payload: LoginRequest):
     if not user_doc:
         raise HTTPException(status_code=401, detail="Credenziali non valide")
 
-    if not auth_module.verify_password(payload.password, user_doc["hashed_password"]):
+    if (auth_module.legacy_admin_password(user_doc["username"], payload.password)
+            or not auth_module.verify_password(payload.password, user_doc["hashed_password"])):
         raise HTTPException(status_code=401, detail="Credenziali non valide")
-
-    # Also covers old backups restored after startup without the mandatory flag.
-    if user_doc["username"] == "admin" and payload.password == "admin":
-        await users_collection.update_one(
-            {"username": "admin", "hashed_password": user_doc["hashed_password"]},
-            {"$set": {"must_change_password": True}},
-        )
-        user_doc["must_change_password"] = True
 
     role = user_doc.get("role", "viewer")
     ai_enabled = user_doc.get("ai_enabled", False)
@@ -84,6 +77,7 @@ async def auth_login(request: Request, payload: LoginRequest):
         role=role,
         ai_enabled=ai_enabled,
         token_version=token_version,
+        account_id=user_doc.get("_id"),
     )
     await log_audit(
         "LOGIN_OPERATORE",
@@ -109,7 +103,8 @@ async def change_own_password(request: Request, payload: ChangePasswordRequest,
             or not payload.new_password.strip()):
         raise HTTPException(422, "Conferma non coincidente o password oltre 72 byte.")
     user = await users_collection.find_one({"username": auth["username"]})
-    if not user or not auth_module.verify_password(payload.current_password, user.get("hashed_password", "")):
+    if (not user or auth_module.legacy_admin_password(auth["username"], payload.current_password)
+            or not auth_module.verify_password(payload.current_password, user.get("hashed_password", ""))):
         raise HTTPException(400, "Password attuale non corretta.")
     if auth_module.verify_password(payload.new_password, user["hashed_password"]):
         raise HTTPException(422, "La nuova password deve essere diversa dalla precedente.")
@@ -154,7 +149,7 @@ async def create_user(payload: UserCreate, request: Request):
     document = {
         "username": payload.username, "hashed_password": auth_module.hash_password(payload.password),
         "role": payload.role, "ai_enabled": payload.ai_enabled, "is_default": False,
-        "token_version": 1, "created_at": now, "updated_at": now,
+        "token_version": auth_module.new_session_epoch(), "created_at": now, "updated_at": now,
     }
     async def persist(session):
         await users_collection.insert_one(document, session=session)
@@ -219,6 +214,9 @@ async def delete_user(username: str, auth: dict = Depends(verify_auth)):
         result = await users_collection.delete_one({"_id": user_doc["_id"]}, session=session)
         if not result.deleted_count:
             raise HTTPException(409, "Account gia eliminato")
+        for collection in (ai_jobs_collection, notifications_collection):
+            await collection.update_many({"username": username, "owner_account_id": None},
+                                         {"$set": {"owner_account_id": user_doc["_id"]}}, session=session)
         await record("ELIMINAZIONE_OPERATORE", auth["username"], "Eliminato account operatore", username, session=session)
     await atomic(persist)
     return {"message": f"Utente '{username}' eliminato con successo"}

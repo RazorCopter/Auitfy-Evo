@@ -58,7 +58,7 @@ def test_c2_01_and_02_bootstrap_lifecycle():
         u = mock_u.documents[0]
         assert u["username"] == "admin"
         assert u["must_change_password"] is True
-        assert u["token_version"] == 1
+        assert 2**61 <= u["token_version"] < 2**62
         assert auth_module.verify_password("C2-Synthetic-Valid-Password-123!", u["hashed_password"])
 
         # 5. Restart with different password does not overwrite
@@ -408,15 +408,22 @@ def test_c2_17_viewer_rbac_restricted(c2_client, setup_mock_db):
     assert res.status_code == 403
 
 
-def test_c2_03_legacy_admin_auto_flagged_on_login(c2_client, setup_mock_db):
-    """C2-03: Legacy admin/admin login sets must_change_password=True automatically."""
+def test_c2_03_legacy_admin_password_is_refused(c2_client, setup_mock_db):
     setup_mock_db["users"].documents[0]["hashed_password"] = auth_module.hash_password("admin")
     setup_mock_db["users"].documents[0]["must_change_password"] = False
 
     res = c2_client.post("/api/admin/auth/login", json={"username": "admin", "password": "admin"})
-    assert res.status_code == 200
-    assert res.json()["must_change_password"] is True
-    assert setup_mock_db["users"].documents[0]["must_change_password"] is True
+    assert res.status_code == 401
+
+
+def test_session_account_binding_rejects_different_identity(c2_client, setup_mock_db):
+    from bson import ObjectId
+
+    account = setup_mock_db["users"].documents[0]
+    bound = create_access_token("admin", "admin", ai_enabled=True, account_id=account["_id"])
+    assert c2_client.get("/api/admin/users", headers={"Authorization": f"Bearer {bound}"}).status_code == 200
+    absent = create_access_token("admin", "admin", ai_enabled=True, account_id=ObjectId())
+    assert c2_client.get("/api/admin/users", headers={"Authorization": f"Bearer {absent}"}).status_code == 401
 
 
 def test_c2_18_change_password_allowed_during_maintenance(c2_client, setup_mock_db):

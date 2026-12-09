@@ -54,6 +54,15 @@ def test_codec_roundtrip_preserves_bson_and_all_collections(archive):
     assert set(decoded["collections"]) == set(BACKUP_COLLECTIONS)
 
 
+def test_legacy_orphan_and_secondary_settings_remain_exportable(archive):
+    collections = archive["collections"]
+    collections["settings"].append({"id": "secondary_settings"})
+    collections["evaluations"].clear()
+    normalized = backup.validate_document(archive)
+    assert normalized["collections"]["settings"][1]["id"] == "secondary_settings"
+    assert normalized["collections"]["ai_analyses"][0]["provenance"]["unavailable_evaluation_ids"] == ["ev_1"]
+
+
 def test_key_rotation_and_legacy(archive, monkeypatch):
     old = os.environ["BACKUP_ENCRYPTION_KEY"]
     ciphertext = backup.encrypt_backup(b"test")

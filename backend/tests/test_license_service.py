@@ -1,5 +1,5 @@
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
 import pytest
@@ -61,6 +61,7 @@ async def test_license_server_info_handles_unreachable_server(monkeypatch):
 @pytest.fixture
 def collection(monkeypatch):
     mock = AsyncMock()
+    mock.update_one.return_value.matched_count = 1
     monkeypatch.setattr(license_service, "licenses_collection", mock)
     return mock
 
@@ -207,6 +208,7 @@ async def test_deactivate_license_calls_server_and_resets_trial(collection, monk
         "license_token": "token-to-release",
         "status": "active",
         "plan": "lifetime",
+        "created_at": datetime.now(timezone.utc),
         "permanently_activated": True,
     }
     collection.find_one.return_value = active_doc

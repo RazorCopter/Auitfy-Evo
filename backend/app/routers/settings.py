@@ -1,4 +1,5 @@
 from ..audit import record
+from ..uploads import UPLOAD_OPENAPI, upload_file
 from ..transactions import atomic
 from ..ai.ssrf import async_validate_base_url
 from ..ai.crypto import SecretConfigurationError, SecretDecryptionError
@@ -66,10 +67,13 @@ async def get_admin_scales():
     scales = await cursor.to_list(length=100)
     return scales
 
-@admin_router.post("/import-scale", tags=["Admin - Configuration"])
-async def import_scale(file: UploadFile = File(...), auth: dict = Depends(verify_auth)):
+@admin_router.post("/import-scale", tags=["Admin - Configuration"], openapi_extra=UPLOAD_OPENAPI)
+async def import_scale(request: Request, auth: dict = Depends(verify_auth)):
+    if auth["role"] != "admin":
+        raise HTTPException(403, "Solo l’amministratore può importare protocolli")
     try:
-        return await _import_scale_document(file, actor=auth["username"])
+        async with upload_file(request, 5 * 1024 * 1024) as file:
+            return await _import_scale_document(file, actor=auth["username"])
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         raise HTTPException(422, "Struttura del protocollo non valida.") from exc
 
@@ -235,6 +239,8 @@ async def delete_scale(id: str, auth: dict = Depends(verify_auth)):
 
 @admin_router.post("/settings", tags=["Admin - Configuration"])
 async def update_settings(settings: AppSettings, auth: dict = Depends(verify_auth)):
+    if settings.id != "global_settings":
+        raise HTTPException(422, "Identificativo impostazioni non supportato")
     settings_dict = settings.model_dump()
     existing = await settings_collection.find_one({"id": settings.id})
 

@@ -207,9 +207,7 @@ def validate_document(document):
                 token_version = doc.get("token_version", 1)
                 if doc["username"] != doc["username"].lower() or not isinstance(token_version, int) or isinstance(token_version, bool) or not 1 <= token_version < 2**63:
                     invalid(f"{label}: identità/sessione non valida.")
-            if name == "settings":
-                if doc["id"] != "global_settings":
-                    invalid(f"{label}: impostazioni sconosciute.")
+            if name == "settings" and doc["id"] == "global_settings":
                 if doc.get("ai") is not None:
                     try:
                         AISettingsStored.model_validate(doc["ai"], strict=True)
@@ -257,8 +255,13 @@ def validate_document(document):
                                 and re.fullmatch(r"[a-f0-9]{64}", source["input_hash"])
                                 and isinstance(source.get("snapshot_hash"), str)
                                 and re.fullmatch(r"[a-f0-9]{64}", source["snapshot_hash"])} if isinstance(sources, list) else set()
-                if any(e not in identifiers["evaluations"] and e not in captured_ids for e in doc.get("evaluations_used", [])):
-                    invalid("Relazione IA con fonte inesistente e senza provenienza storica.")
+                missing = [e for e in doc.get("evaluations_used", [])
+                           if e not in identifiers["evaluations"] and e not in captured_ids]
+                if missing:
+                    if isinstance(provenance, dict) and provenance.get("status") == "canonical":
+                        invalid("Relazione IA canonica con fonte inesistente e senza provenienza storica.")
+                    doc["provenance"] = {**(provenance if isinstance(provenance, dict) else {}),
+                                         "unavailable_evaluation_ids": missing}
             if name == "notifications" and doc.get("job_id") and doc["job_id"] not in identifiers["ai_jobs"]:
                 invalid("Notifica con riferimento job inesistente.")
     # Validate encrypted settings before deleting anything; never silently lose provider keys.
@@ -315,19 +318,28 @@ async def export_archive(db):
     async with await db.client.start_session() as session:
         document = await session.with_transaction(collect, read_concern=ReadConcern("snapshot"),
                                                  write_concern=WriteConcern("majority"), read_preference=ReadPreference.PRIMARY)
-    payload = encode_document(document)
+    # Do not hand out a new-format archive that this service cannot restore.
+    payload = encode_document(validate_document(document))
     if len(payload) > MAX_PAYLOAD_BYTES:
         raise HTTPException(413, "Archivio oltre il limite supportato.")
-    # Do not hand out a new-format archive that this service cannot restore.
-    validate_document(document)
     return encrypt_backup(payload)
 
 
 async def restore_document(db, document, username, *, maintenance):
+    from .auth import legacy_admin_reset
     document = validate_document(document)
     if not maintenance:
         raise HTTPException(409, "Ripristino disponibile solo dopo riavvio in modalità BACKUP_MAINTENANCE_MODE=true.")
     await require_transactions(db)
+    for user in document["collections"]["users"]:
+        reset = legacy_admin_reset(user)
+        if reset:
+            if "hashed_password" not in reset and not any(
+                other["role"] == "admin" and other["username"] != user["username"]
+                for other in document["collections"]["users"]
+            ):
+                raise HTTPException(422, "Configurare LEGACY_ADMIN_RESET_PASSWORD prima di ripristinare questo archivio.")
+            user.update(reset)
     restore_id = str(uuid.uuid4())
     counts = {name: len(document["collections"][name]) for name in BACKUP_COLLECTIONS}
 

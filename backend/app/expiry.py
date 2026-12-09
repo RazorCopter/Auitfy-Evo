@@ -86,7 +86,7 @@ async def project(patients, now=None):
             date = utc_date(ev.get("data_compilazione"))
             try:
                 validate_answers(ev.get("risposte", []), scale)
-                complete = bool(date) and date <= now
+                complete = bool(date) and date.astimezone(ROME).date() <= today
             except (ValueError, TypeError, KeyError, AttributeError):
                 complete = False
             # Unparseable dates must be surfaced, never hidden behind an older valid row.

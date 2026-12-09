@@ -107,10 +107,10 @@ def test_custom_headers_encryption_and_masking_roundtrip(setup_mock_db):
         })
         assert patch_res.status_code == 200
 
-        # DB must contain encrypted headers (enc:v1:), never plaintext
+        # DB must contain encrypted headers (enc:v2:), never plaintext
         saved_doc = mock_settings_coll.documents[0]
         db_headers = saved_doc["ai"]["openai_compatible"]["custom_headers"]
-        assert db_headers["X-Api-Secret"].startswith("enc:v1:")
+        assert db_headers["X-Api-Secret"].startswith("enc:v2:")
         assert "super-confidential" not in db_headers["X-Api-Secret"]
         assert decrypt_secret(db_headers["X-Api-Secret"]) == "super-confidential-token-12345"
 
@@ -346,15 +346,17 @@ async def test_openai_responses_protocol(monkeypatch):
 def test_ssrf_allowlist_enforcement(monkeypatch):
     monkeypatch.setenv("ALLOWED_AI_HOSTS", "api.openai.com,together.xyz,ia.ghome.it")
 
-    # Allowed exact and subdomain
+    monkeypatch.setattr("app.ai.ssrf.socket.getaddrinfo", lambda *a, **k: [(None, None, None, None, ("8.8.8.8", 443))])
+    # Allowed exact hosts
     assert validate_base_url("https://api.openai.com/v1") == "https://api.openai.com/v1"
-    assert validate_base_url("https://sub.together.xyz/v1") == "https://sub.together.xyz/v1"
+    with pytest.raises(HTTPException, match="allowlist"):
+        validate_base_url("https://sub.together.xyz/v1")
     assert validate_base_url("https://ia.ghome.it/v1") == "https://ia.ghome.it/v1"
 
     # Blocked host
     with pytest.raises(HTTPException) as exc:
         validate_base_url("https://malicious-host.com/v1")
-    assert "whitelist" in exc.value.detail.lower() or "allowed_ai_hosts" in exc.value.detail.lower()
+    assert "allowlist" in exc.value.detail.lower()
 
 
 # ==============================================================================
@@ -407,7 +409,7 @@ def test_masked_credentials_resolved_in_test_connection_and_discovery(setup_mock
 
     with patch("app.routers.settings.settings_collection", mock_settings_coll), \
          patch("app.routers.ai.settings_collection", mock_settings_coll), \
-         patch("app.routers._helpers.audit_logs_collection", mock_audit_coll), \
+         patch("app.audit.database.audit_logs", mock_audit_coll), \
          patch("app.routers.ai.audit_logs_collection", mock_audit_coll):
 
         # 1. Test connection with masked API key and masked custom header
@@ -477,8 +479,10 @@ def test_legacy_settings_endpoint_does_not_leak_ai_document(setup_mock_db):
 async def test_get_or_migrate_encrypts_unencrypted_secrets_at_rest():
     from app.routers.settings import get_or_migrate_ai_settings
 
+    from bson import ObjectId
     # Simulate existing DB document with plain unencrypted credentials
     mock_settings_coll = MockCollection("settings", [{
+        "_id": ObjectId(),
         "id": "global_settings",
         "ai": {
             "schema_version": 2,
@@ -511,12 +515,12 @@ async def test_get_or_migrate_encrypts_unencrypted_secrets_at_rest():
         assert decrypt_secret(stored.openai_compatible.api_key_encrypted) == "plain-unencrypted-compat-key"
         assert decrypt_secret(stored.openai_compatible.custom_headers["X-Header-Secret"]) == "plain-unencrypted-header-secret"
 
-        # Database document MUST have been updated with enc:v1: tokens
+        # Database document MUST have been updated with enc:v2: tokens
         db_doc = mock_settings_coll.documents[0]["ai"]
-        assert db_doc["gemini"]["api_key_encrypted"].startswith("enc:v1:")
-        assert db_doc["openai"]["api_key_encrypted"].startswith("enc:v1:")
-        assert db_doc["openai_compatible"]["api_key_encrypted"].startswith("enc:v1:")
-        assert db_doc["openai_compatible"]["custom_headers"]["X-Header-Secret"].startswith("enc:v1:")
+        assert db_doc["gemini"]["api_key_encrypted"].startswith("enc:v2:")
+        assert db_doc["openai"]["api_key_encrypted"].startswith("enc:v2:")
+        assert db_doc["openai_compatible"]["api_key_encrypted"].startswith("enc:v2:")
+        assert db_doc["openai_compatible"]["custom_headers"]["X-Header-Secret"].startswith("enc:v2:")
 
 
 def test_patch_with_masked_api_key_does_not_overwrite(setup_mock_db):

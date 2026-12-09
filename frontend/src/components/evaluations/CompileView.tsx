@@ -9,6 +9,7 @@ import { StandardWizardView } from "@/components/evaluations/StandardWizardView"
 import { SisWizardView } from "@/components/evaluations/SisWizardView";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 
 interface CompileViewProps {
   defaultOperator?: string;
@@ -37,10 +38,12 @@ export function CompileView({
   const [patients, setPatients] = useState<Patient[]>([]);
   const [scales, setScales] = useState<Scale[]>([]);
   const [loading, setLoading] = useState(true);
-
-  const [selectedPatientId, setSelectedPatientId] = useState(
-    initialPatient?.id ?? ""
-  );
+  const [loadingPatients, setLoadingPatients] = useState(true);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [selectedPatient, setSelectedPatient] = useState(initialPatient);
+  const pageSize = 50;
   const [selectedScaleId, setSelectedScaleId] = useState(initialScaleId ?? "");
   const [activeWizard, setActiveWizard] = useState<"none" | "standard" | "sis">(
     "none"
@@ -51,14 +54,8 @@ export function CompileView({
     const load = async () => {
       setLoading(true);
       try {
-        const [patRes, scRes] = await Promise.all([
-          autifyApi.getPatients({ page_size: 200, status: "active" }),
-          autifyApi.getScales(),
-        ]);
-        if (active) {
-          setPatients(patRes.items);
-          setScales(scRes);
-        }
+        const result = await autifyApi.getScales();
+        if (active) setScales(result);
       } catch (err) {
         toast.error(
           err instanceof ApiError
@@ -75,7 +72,32 @@ export function CompileView({
     };
   }, []);
 
-  const selectedPatient = patients.find((p) => p.id === selectedPatientId) ?? initialPatient;
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await autifyApi.getPatients({
+          page, page_size: pageSize, status: "active", search: search.trim(),
+        });
+        if (active) {
+          setPatients(result.items);
+          setTotal(result.total);
+        }
+      } catch {
+        if (active) {
+          setPatients([]);
+          setTotal(0);
+          toast.error("Impossibile caricare gli utenti.");
+        }
+      } finally {
+        if (active) setLoadingPatients(false);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [page, search]);
   const selectedScale = scales.find((s) => s.id === selectedScaleId);
 
   if (activeWizard === "standard" && selectedPatient && selectedScaleId) {
@@ -133,22 +155,39 @@ export function CompileView({
         ) : (
           <div className="space-y-4 text-left">
             <div className="space-y-1.5">
-              <Label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <Label htmlFor="compile-patient" className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 <UserCheck className="h-3.5 w-3.5 text-primary" />
                 Utente
               </Label>
-              <select
-                value={selectedPatientId}
-                onChange={(e) => setSelectedPatientId(e.target.value)}
+              <Input aria-label="Cerca utenti per nome o cognome" placeholder="Cerca per nome o cognome"
+                value={search} onChange={(event) => {
+                  setLoadingPatients(true);
+                  setSearch(event.target.value);
+                  setPage(1);
+                }} />
+              <select id="compile-patient"
+                disabled={loadingPatients}
+                value={selectedPatient?.id ?? ""}
+                onChange={(e) => setSelectedPatient(patients.find((p) => p.id === e.target.value) ?? null)}
                 className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm font-medium"
               >
                 <option value="">Seleziona un utente attivo...</option>
+                {selectedPatient && !patients.some((p) => p.id === selectedPatient.id) && (
+                  <option value={selectedPatient.id}>{selectedPatient.cognome} {selectedPatient.nome}</option>
+                )}
                 {patients.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.cognome} {p.nome} ({p.id})
                   </option>
                 ))}
               </select>
+              <div className="flex items-center justify-between gap-2 text-sm" aria-busy={loadingPatients}>
+                <Button type="button" variant="outline" disabled={loadingPatients || page === 1}
+                  onClick={() => { setLoadingPatients(true); setPage(page - 1); }}>Indietro</Button>
+                <span aria-live="polite">{loadingPatients ? "Caricamento" : `Pagina ${page} di ${Math.max(1, Math.ceil(total / pageSize))}`}</span>
+                <Button type="button" variant="outline" disabled={loadingPatients || page * pageSize >= total}
+                  onClick={() => { setLoadingPatients(true); setPage(page + 1); }}>Avanti</Button>
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -171,7 +210,7 @@ export function CompileView({
             </div>
 
             <Button
-              disabled={!selectedPatientId || !selectedScaleId}
+              disabled={!selectedPatient || !selectedScaleId}
               onClick={() =>
                 setActiveWizard(isSisScale(selectedScale) ? "sis" : "standard")
               }

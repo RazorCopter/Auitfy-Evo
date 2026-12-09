@@ -12,36 +12,22 @@ from .test_endpoints import (
 
 
 @pytest.mark.anyio
-async def test_job_lifecycle_creates_analysis_and_notification():
-    jobs = MockCollection("ai_jobs", [{
-        "id": "job_1", "username": "admin", "id_paziente": "pat_1",
-        "patient_name": "Mario Rossi", "status": "pending",
-        "created_at": datetime.now(timezone.utc), "system_prompt": "system",
-        "user_prompt": "user", "attachment": None, "evaluations_used": [],
-    }])
-    analyses = MockCollection("ai_analyses", [])
-    notifications = MockCollection("notifications", [])
-    adapter = AsyncMock()
-    adapter.generate.return_value = ("Relazione completata", {"total_tokens": 10})
+async def test_job_lifecycle_rejects_job_for_replaced_account():
+    from bson import ObjectId
+    from app import job_worker
+    from app.ai.models import AISettingsStored
 
-    with patch.object(ai_router, "ai_jobs_collection", jobs), \
-         patch.object(ai_router, "ai_analyses_collection", analyses), \
-         patch.object(ai_router, "notifications_collection", notifications), \
-         patch.object(ai_router, "get_or_migrate_ai_settings", new=AsyncMock()) as settings, \
-         patch.object(ai_router, "get_ai_adapter", return_value=adapter), \
-         patch.object(ai_router, "log_audit", new=AsyncMock()):
-        stored = settings.return_value
-        stored.active_provider = "gemini"
-        stored.gemini.model = "gemini-test"
-        await ai_router._process_ai_job("job_1")
-        await ai_router._process_ai_job("job_1")
-
-    assert jobs.documents[0]["status"] == "completed"
-    assert jobs.documents[0]["analysis_id"].startswith("an_")
-    assert len(analyses.documents) == 1
-    assert len(notifications.documents) == 1
-    assert notifications.documents[0]["message"] == 'Elaborazione IA "Mario Rossi" terminata'
-    adapter.generate.assert_awaited_once()
+    job = {"id": "job_1", "username": "educator", "owner_account_id": ObjectId(),
+           "owner_token_version": 1}
+    replacement = {"_id": ObjectId(), "username": "educator", "role": "admin",
+                   "ai_enabled": True, "token_version": 1}
+    with patch.object(job_worker.db, "users", MockCollection("users", [replacement])), \
+         patch("app.routers.settings.get_or_migrate_ai_settings", AsyncMock(return_value=AISettingsStored())), \
+         patch.object(job_worker, "get_ai_adapter") as adapter, \
+         patch.object(job_worker, "publish", new_callable=AsyncMock) as publish:
+        await job_worker.process(job)
+    adapter.assert_not_called()
+    assert publish.await_args.kwargs["error"]
 
 
 def test_notifications_are_isolated_and_read_updates_badge(client, setup_mock_db):

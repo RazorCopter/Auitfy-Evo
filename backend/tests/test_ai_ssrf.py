@@ -23,11 +23,11 @@ def test_validate_base_url_valid_public():
 def test_validate_base_url_invalid_schemes():
     with pytest.raises(HTTPException) as exc:
         validate_base_url("ftp://example.com/v1")
-    assert "Schema URL non valido" in exc.value.detail
+    assert "Base URL non valida" in exc.value.detail
 
     with pytest.raises(HTTPException) as exc:
         validate_base_url("file:///etc/passwd")
-    assert "Schema URL non valido" in exc.value.detail
+    assert "Base URL non valida" in exc.value.detail
 
 def test_validate_base_url_rejects_credentials():
     with pytest.raises(HTTPException) as exc:
@@ -42,9 +42,12 @@ def test_validate_base_url_blocks_private_ip_by_default(monkeypatch):
 
     with pytest.raises(HTTPException) as exc:
         validate_base_url("http://10.0.1.5:8000/v1")
-    assert "non consentito" in exc.value.detail
+    assert "non pubblico" in exc.value.detail
 
 def test_validate_base_url_allows_private_ip_with_env(monkeypatch):
     monkeypatch.setenv("ALLOW_PRIVATE_AI_ENDPOINTS", "true")
-    res = validate_base_url("http://127.0.0.1:8000/v1")
-    assert res == "http://127.0.0.1:8000/v1"
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AI_HTTP", "true")
+    monkeypatch.setenv("ALLOWED_AI_HOSTS", "10.0.1.5,127.0.0.1")
+    assert validate_base_url("http://10.0.1.5:8000/v1") == "http://10.0.1.5:8000/v1"
+    with pytest.raises(HTTPException):
+        validate_base_url("http://127.0.0.1:8000/v1")

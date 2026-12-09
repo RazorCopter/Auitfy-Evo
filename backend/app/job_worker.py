@@ -77,6 +77,7 @@ async def publish(job, *, report=None, provider=None, model=None, usage=None, er
         }, "$unset": {"attachment": "", "user_prompt": "", "system_prompt": ""}}, session=session)
         await db.notifications.insert_one({
             "id": "nt_" + job["id"], "username": job["username"],
+            "owner_account_id": current.get("owner_account_id"),
             "type": "ai_analysis_completed" if success else "ai_analysis_failed",
             "title": "Elaborazione IA completata" if success else "Elaborazione IA interrotta",
             "message": "Relazione disponibile" if success else error,
@@ -126,6 +127,7 @@ async def process(job):
         user = await db.users.find_one({"username": job["username"]})
         stored = await get_or_migrate_ai_settings()
         if (not user or user.get("must_change_password") or not user.get("ai_enabled")
+                or (job.get("owner_account_id") is not None and job["owner_account_id"] != user.get("_id"))
                 or user.get("token_version", 1) != job.get("owner_token_version")
                 or (user.get("role") == "viewer" and not stored.viewer_ai_enabled)):
             raise HTTPException(403, "Autorizzazione cambiata prima dell'esecuzione")

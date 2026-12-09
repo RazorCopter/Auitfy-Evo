@@ -40,7 +40,10 @@ import type {
 
 export const autifyApi = {
   // --- HEALTH ---
-  health: () => apiRequest<{ status: string; message: string }>("/", { auth: false }),
+  health: async () => {
+    const result = await apiRequest<{ status: string }>("/api/health/ready", { auth: false, cache: "no-store" });
+    if (result?.status !== "ready") throw new Error("Risposta di readiness non valida");
+  },
 
   // --- AUTH & USERS ---
   login: (payload: LoginRequest) =>

@@ -1,7 +1,9 @@
 name: Manual verification and release artifacts
 
-# Manual only: adding this file does not run tests, build or deploy.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       build_images:
@@ -27,6 +29,7 @@ jobs:
       LICENSE_SHARED_SECRET: ci-only-license-material-not-for-real-installations-123456
       INITIAL_ADMIN_PASSWORD: ci-only-initial-admin-123456
       MONGODB_URL: mongodb://127.0.0.1:27091/?replicaSet=autify-ci
+      C1_TEST_MONGODB_URL: mongodb://127.0.0.1:27091/?directConnection=true
       PYTHONPATH: backend
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -52,6 +55,8 @@ jobs:
           exit 1
       - name: Backend test suite
         run: python -m pytest backend/tests --junitxml=backend-results.xml
+      - name: Audit production dependencies
+        run: pipx run pip-audit --no-deps --disable-pip -r backend/requirements.lock
       - name: Archive results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -77,6 +82,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
+          npm audit --audit-level=moderate
           npm run typecheck
           npm run build
 

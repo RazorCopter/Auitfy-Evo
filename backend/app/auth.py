@@ -1,4 +1,5 @@
 import os
+import secrets
 import bcrypt
 import jwt
 from pymongo.errors import DuplicateKeyError
@@ -18,6 +19,24 @@ JWT_ALGORITHM = "HS256"
 JWT_EXPIRY_MINUTES = int(os.getenv("JWT_EXPIRY_MINUTES", "60"))
 if not 15 <= JWT_EXPIRY_MINUTES <= 480:
     raise RuntimeError("JWT_EXPIRY_MINUTES deve essere tra 15 e 480")
+
+
+def new_session_epoch() -> int:
+    return 2**61 + secrets.randbelow(2**61)
+
+
+def legacy_admin_password(username: str, password: str) -> bool:
+    return username == "admin" and password == "admin"
+
+
+def legacy_admin_reset(user: dict) -> dict | None:
+    if user.get("username") != "admin" or not verify_password("admin", user.get("hashed_password", "")):
+        return None
+    password = os.getenv("LEGACY_ADMIN_RESET_PASSWORD", "")
+    if not password.strip() or len(password) < 12 or len(password.encode("utf-8")) > 72:
+        return {"must_change_password": True}
+    return {"hashed_password": hash_password(password), "must_change_password": True,
+            "token_version": new_session_epoch(), "updated_at": datetime.now(timezone.utc)}
 
 
 # ── Hashing Password ────────────────────────────────────────────────────────
@@ -47,7 +66,8 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 # ── JWT ─────────────────────────────────────────────────────────────────────
 
-def create_access_token(username: str, role: str, ai_enabled: bool, token_version: int = 1) -> str:
+def create_access_token(username: str, role: str, ai_enabled: bool, token_version: int = 1,
+                        *, account_id=None) -> str:
     """Genera un JWT firmato con scadenza di JWT_EXPIRY_MINUTES minuti (epoch integer timestamp)."""
     payload = {
         "sub": username,
@@ -57,6 +77,8 @@ def create_access_token(username: str, role: str, ai_enabled: bool, token_versio
         "exp": int((datetime.now(timezone.utc) + timedelta(minutes=JWT_EXPIRY_MINUTES)).timestamp()),
         "iat": int(datetime.now(timezone.utc).timestamp()),
     }
+    if account_id is not None:
+        payload["account_id"] = str(account_id)
     token = jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
     if isinstance(token, bytes):
         return token.decode("utf-8")
@@ -117,14 +139,15 @@ async def verify_auth(request: Request) -> dict:
         token_version = payload.get("token_version")
         if (not isinstance(token_version, int) or isinstance(token_version, bool)
                 or not isinstance(db_token_version, int) or isinstance(db_token_version, bool)
-                or not 1 <= token_version < 2**63 or token_version != db_token_version):
+                or not 1 <= token_version < 2**63 or token_version != db_token_version
+                or ("account_id" in payload and payload["account_id"] != str(user.get("_id")))):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Sessione revocata o non valida. Effettua nuovamente l'accesso.",
                 headers={"WWW-Authenticate": "Bearer"},
             )
         if user.get("must_change_password", False) and (
-            request.method, request.url.path
+            request.method, request.scope["path"]
         ) != ("POST", "/api/admin/auth/change-password"):
             raise HTTPException(403, detail={
                 "code": "password_change_required",
@@ -138,6 +161,7 @@ async def verify_auth(request: Request) -> dict:
             "role": user["role"],
             "ai_enabled": user.get("ai_enabled") is True,
             "token_version": db_token_version,
+            "account_id": user.get("_id"),
         }
 
     raise HTTPException(
@@ -193,7 +217,7 @@ async def ensure_default_admin():
             "ai_enabled": True,
             "is_default": True,
             "must_change_password": True,
-            "token_version": 1,
+            "token_version": new_session_epoch(),
             "created_at": now,
             "updated_at": now,
         }
@@ -205,10 +229,11 @@ async def ensure_default_admin():
         print("[Autify] Bootstrap: account amministrativo disponibile.")
     else:
         legacy_admin = await users_collection.find_one({"username": "admin"})
-        if legacy_admin and verify_password("admin", legacy_admin.get("hashed_password", "")):
+        reset = legacy_admin_reset(legacy_admin) if legacy_admin else None
+        if reset:
             await users_collection.update_one(
                 {"username": "admin", "hashed_password": legacy_admin["hashed_password"]},
-                {"$set": {"must_change_password": True}},
+                {"$set": reset},
             )
         # Migrazione: assicura che il documento admin abbia is_default=True
         await users_collection.update_one(

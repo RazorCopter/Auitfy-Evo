@@ -25,13 +25,14 @@ _logger = logging.getLogger("autify")
 async def verify_auth(request: Request) -> dict:
     """Dependency: verifica JWT o header legacy e restituisce {username, role, ai_enabled}."""
     auth_context = await auth_module.verify_auth(request)
+    path = request.scope["path"]
 
     # These handlers always restrict updates to the authenticated owner.
     own_notification_read = request.method == "POST" and (
-        request.url.path == "/api/admin/notifications/read-all"
-        or (request.url.path.startswith("/api/admin/notifications/")
-            and request.url.path.endswith("/read")
-            and len(request.url.path.split("/")) == 6)
+        path == "/api/admin/notifications/read-all"
+        or (path.startswith("/api/admin/notifications/")
+            and path.endswith("/read")
+            and len(path.split("/")) == 6)
     )
 
     # Blocca le modifiche di stato per il ruolo Viewer
@@ -39,7 +40,7 @@ async def verify_auth(request: Request) -> dict:
         auth_context["role"] == "viewer"
         and request.method not in ("GET", "HEAD")
         and not own_notification_read
-        and request.url.path
+        and path
         not in (
             "/api/admin/evaluations/ai-analysis-pdf",
             "/api/admin/ai/analyze",

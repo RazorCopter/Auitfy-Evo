@@ -4,7 +4,7 @@ services:
     build:
       context: ./backend
       args:
-        - CACHE_BUST=5.7.1
+        - CACHE_BUST=5.7.2
     pull_policy: build
     environment:
       - MONGODB_URL=${MONGODB_URL:-mongodb://autify-db:27017/?replicaSet=autify-rs}
@@ -18,6 +18,7 @@ services:
       - JWT_EXPIRY_MINUTES=${JWT_EXPIRY_MINUTES:-60}
       - CORS_ORIGINS=${CORS_ORIGINS:-https://tiglio.autify.it,http://localhost:8090,http://localhost:8000,http://localhost:3000}
       - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:-}
+      - LEGACY_ADMIN_RESET_PASSWORD=${LEGACY_ADMIN_RESET_PASSWORD:-}
       - LICENSE_SERVER_URL=${LICENSE_SERVER_URL}
       - LICENSE_SHARED_SECRET=${LICENSE_SHARED_SECRET}
       - LICENSE_CACHE_HOURS=${LICENSE_CACHE_HOURS:-24}
@@ -51,10 +52,10 @@ services:
     build:
       context: ./frontend
       args:
-        - CACHE_BUST=5.7.1
+        - CACHE_BUST=5.7.2
     pull_policy: build
     ports:
-      - "8090:80"
+      - "${AUTIFY_HTTP_BIND:-127.0.0.1}:8090:80"
     depends_on:
       autify-api:
         condition: service_healthy
@@ -63,7 +64,7 @@ services:
   # DATABASE
   autify-db:
     networks: [data]
-    image: mongo:8.0.4@sha256:aaad67f2dca93148e5343c03210bcfc89a0107516a4756bfa018acd6579e5b18
+    image: mongo:8.0.34@sha256:b9924c330a8bbc5800fe9c69f04a84e221eca7b28fd049a0354147d9908fa142
     command: ["mongod", "--replSet", "autify-rs", "--bind_ip_all"]
     restart: unless-stopped
     healthcheck:

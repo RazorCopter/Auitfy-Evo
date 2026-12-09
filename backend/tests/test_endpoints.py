@@ -1,6 +1,7 @@
 import os
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-unit-tests")
 
+import importlib
 import pytest
 import json
 import io
@@ -74,6 +75,10 @@ class MockCollection:
         if not query:
             return True
         for k, v in query.items():
+            if k == "$and":
+                if not all(self._matches(doc, cond) for cond in v):
+                    return False
+                continue
             if k == "$or":
                 if not any(self._matches(doc, cond) for cond in v):
                     return False
@@ -87,6 +92,8 @@ class MockCollection:
                         return False
                     elif op == "$lte" and not (val is not None and val <= expected):
                         return False
+                    elif op == "$exists" and (k in doc) != expected:
+                        return False
                     elif op == "$ne" and val == expected:
                         return False
             elif val != v:
@@ -95,6 +102,8 @@ class MockCollection:
 
     def find(self, filter_query, *args, **kwargs):
         filtered = [doc for doc in self.documents if self._matches(doc, filter_query)]
+        if args and args[0] and not any(args[0].values()):
+            filtered = [{key: value for key, value in doc.items() if key not in args[0]} for doc in filtered]
         return MockCursor(filtered)
 
     async def find_one(self, filter_query, *args, **kwargs):
@@ -104,6 +113,8 @@ class MockCollection:
         return None
 
     async def insert_one(self, document, *args, **kwargs):
+        from bson import ObjectId
+        document.setdefault("_id", ObjectId())
         # Simulate generating id if missing
         if "id" not in document:
             document["id"] = "pat_mock_gen"
@@ -114,7 +125,8 @@ class MockCollection:
             inserted_id = "mock_inserted_id"
         return InsertOneResult()
 
-    async def replace_one(self, filter_query, replacement, upsert=False):
+    async def replace_one(self, filter_query, replacement, upsert=False, **kwargs):
+        from bson import ObjectId
         self.replaced_docs.append((filter_query, replacement))
         replaced = False
         for idx, doc in enumerate(self.documents):
@@ -124,10 +136,12 @@ class MockCollection:
                     match = False
                     break
             if match:
+                replacement.setdefault("_id", doc.get("_id") or ObjectId())
                 self.documents[idx] = replacement
                 replaced = True
                 break
         if not replaced and upsert:
+            replacement.setdefault("_id", ObjectId())
             self.documents.append(replacement)
             
         class ReplaceOneResult:
@@ -175,6 +189,12 @@ class MockCollection:
                     doc.pop(field, None)
                 matched = True
                 break
+        if not matched and kwargs.get("upsert"):
+            document = {key: value for key, value in filter_query.items() if not isinstance(value, dict)}
+            document.update(set_fields)
+            for key, val in inc_fields.items():
+                document[key] = document.get(key, 0) + val
+            await self.insert_one(document)
         class UpdateOneResult:
             matched_count = 1 if matched else 0
             modified_count = 1 if matched else 0
@@ -191,7 +211,7 @@ class MockCollection:
             deleted_count = 1 if matched else 0
         return DeleteOneResult()
 
-    async def update_many(self, filter_query, update_query):
+    async def update_many(self, filter_query, update_query, **kwargs):
         matched_count = 0
         modified_count = 0
         set_fields = update_query.get("$set", {})
@@ -207,7 +227,7 @@ class MockCollection:
                         match = False
                     elif exists_val == True and k not in doc:
                         match = False
-                elif doc.get(k) != v:
+                elif not self._matches(doc, {k: v}):
                     match = False
                     break
             if match:
@@ -323,6 +343,7 @@ def setup_mock_db(mock_patients, mock_scales, mock_evaluations, mock_users):
     This replaces evaluations_collection, patients_collection, and scales_collection
     with mock implementations pre-populated with test data.
     """
+    from bson import ObjectId
     mock_patients_coll = MockCollection("patients", mock_patients)
     mock_scales_coll = MockCollection("scales", mock_scales)
     mock_evals_coll = MockCollection("evaluations", mock_evaluations)
@@ -346,6 +367,24 @@ def setup_mock_db(mock_patients, mock_scales, mock_evaluations, mock_users):
 
     mock_settings_coll = MockCollection("settings", [])
     mock_audit_logs_coll = MockCollection("audit_logs", [])
+    for collection in (mock_patients_coll, mock_evals_coll, mock_users_coll, mock_scales_coll):
+        for doc in collection.documents:
+            doc.setdefault("_id", ObjectId())
+
+    class MockDatabase(dict):
+        def __getattr__(self, name):
+            try:
+                return self[name]
+            except KeyError as exc:
+                raise AttributeError(name) from exc
+
+    database = MockDatabase(patients=mock_patients_coll, evaluations=mock_evals_coll,
+                            scales=mock_scales_coll, users=mock_users_coll, settings=mock_settings_coll,
+                            audit_logs=mock_audit_logs_coll, ai_jobs=mock_ai_jobs_coll,
+                            notifications=mock_notifications_coll, ai_analyses=mock_ai_analyses_coll)
+
+    async def atomic(callback):
+        return await callback(None)
 
     patches = []
     collection_map = {
@@ -363,7 +402,16 @@ def setup_mock_db(mock_patients, mock_scales, mock_evaluations, mock_users):
     patches.extend([
         patch("app.routers.ai.ai_jobs_collection", mock_ai_jobs_coll),
         patch("app.routers.ai.notifications_collection", mock_notifications_coll),
+        patch("app.routers.auth.ai_jobs_collection", mock_ai_jobs_coll),
+        patch("app.routers.auth.notifications_collection", mock_notifications_coll),
     ])
+    for module in (*ROUTER_MODULES, "app.audit", "app.expiry", "app.evaluation_contract", "app.transactions", "app.ai_context"):
+        target = importlib.import_module(module)
+        if hasattr(target, "database"):
+            patches.append(patch.object(target, "database", database))
+        if hasattr(target, "atomic"):
+            patches.append(patch.object(target, "atomic", atomic))
+    patches.append(patch("app.ai_context.db", database))
     # Also patch the auth module's own users_collection
     patches.append(patch("app.auth.users_collection", mock_users_coll))
 
@@ -481,6 +529,14 @@ def test_create_patient_validation_error(client, setup_mock_db):
 # ==============================================================================
 # UNIT TESTS FOR ENDPOINT 3: import_scale (POST /api/admin/import-scale)
 # ==============================================================================
+
+def test_upload_requires_authentication_before_content_validation(client, setup_mock_db):
+    headers = {"Content-Type": "application/json"}
+    anonymous = TestClient(app).post("/api/admin/import-scale", headers=headers, json={})
+    assert anonymous.status_code == 401
+    authorized = client.post("/api/admin/import-scale", headers=headers, json={})
+    assert authorized.status_code == 415
+
 
 def test_import_scale_success(client, setup_mock_db):
     """
@@ -829,11 +885,12 @@ def test_data_02_cascade_delete_ai_analyses(client, setup_mock_db):
     assert not any(a.get("id_paziente") == "pat_1" for a in setup_mock_db["ai_analyses"].documents)
 
 
-def test_data_01_import_database_prevalidation(client, setup_mock_db):
+def test_data_01_import_database_prevalidation(client, setup_mock_db, monkeypatch):
     """
     DATA-01: Verify pre-validation before delete_many: malformed backup rejected with 422.
     """
     import io
+    monkeypatch.setattr("app.routers.backup.maintenance_enabled", lambda: True)
 
     # 1. Collections not a dict -> 422
     bad_file = io.BytesIO(b'{"collections": "not_a_dict"}')
@@ -887,7 +944,9 @@ def test_score_01_and_fun_01_create_evaluation(client, setup_mock_db):
 
     # 3. Valid scale with questions defined: setup a mock scale with a question and allowed scores [1, 2, 3]
     scales_coll = setup_mock_db["scales"]
+    from bson import ObjectId
     scales_coll.documents.append({
+        "_id": ObjectId(),
         "id": "scale_pos_test",
         "nome": "Scala POS Test",
         "descrizione": "Test",
@@ -915,7 +974,7 @@ def test_score_01_and_fun_01_create_evaluation(client, setup_mock_db):
         "risposte": [{"codice_domanda": "domanda_sconosciuta", "punteggio": 1}]
     })
     assert res_bad_q.status_code == 422
-    assert "non appartiene alla scala" in res_bad_q.json()["detail"]
+    assert "Domanda sconosciuta" in res_bad_q.json()["detail"]
 
     # 3b. Invalid score (e.g. score 99 outside [1, 2, 3]) -> 422
     res_bad_score = client.post("/api/client/evaluations", json={
@@ -925,7 +984,7 @@ def test_score_01_and_fun_01_create_evaluation(client, setup_mock_db):
         "risposte": [{"codice_domanda": "SP_1", "punteggio": 99}]
     })
     assert res_bad_score.status_code == 422
-    assert "Punteggio 99 non valido" in res_bad_score.json()["detail"]
+    assert "punteggio non previsto" in res_bad_score.json()["detail"]
 
     # 4. Valid evaluation -> 201 and auto-updates patient's ultimo_pos_compilato
     res_ok = client.post("/api/client/evaluations", json={
