@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent } from "react";
-import { ImageIcon, RotateCcw, Upload, CheckCircle2, Info } from "lucide-react";
+import {
+  ImageIcon,
+  RotateCcw,
+  Upload,
+  CheckCircle2,
+  Info,
+  Sun,
+  Moon,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   BACKGROUND_MAX_BYTES,
@@ -9,8 +17,12 @@ import {
   BACKGROUND_RECOMMENDED_RESOLUTION,
   DEFAULT_BACKGROUND_SETTINGS,
   loadBackgroundSettings,
+  loadThemeMode,
   saveBackgroundSettings,
+  saveThemeMode,
+  subscribeThemeMode,
   type BackgroundSettings,
+  type ThemeMode,
 } from "@/lib/theme/background";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -19,15 +31,23 @@ export function BackgroundSettingsPanel() {
   const [settings, setSettings] = useState<BackgroundSettings>(
     DEFAULT_BACKGROUND_SETTINGS
   );
+  const [themeMode, setThemeMode] = useState<ThemeMode>("light");
   const [customDimensions, setCustomDimensions] = useState<string | null>(null);
 
   useEffect(() => {
     setSettings(loadBackgroundSettings());
+    setThemeMode(loadThemeMode());
+    return subscribeThemeMode(setThemeMode);
   }, []);
 
   const updateAndSave = (next: BackgroundSettings) => {
     setSettings(next);
     saveBackgroundSettings(next);
+  };
+
+  const handleThemeChange = (next: ThemeMode) => {
+    setThemeMode(next);
+    saveThemeMode(next);
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -83,10 +103,10 @@ export function BackgroundSettingsPanel() {
           </div>
           <div>
             <h2 className="text-base font-extrabold text-foreground">
-              Cambia Sfondo &amp; Aspetto Interfaccia
+              Tema &amp; Sfondo Interfaccia
             </h2>
             <p className="text-xs text-muted-foreground">
-              Personalizza lo sfondo dell&apos;area di lavoro (salvato sul browser in uso)
+              Scegli tra Liquid Glass Chiaro e Obsidian Executive Dark e personalizza lo sfondo
             </p>
           </div>
         </div>
@@ -99,21 +119,75 @@ export function BackgroundSettingsPanel() {
             updateAndSave(DEFAULT_BACKGROUND_SETTINGS);
             toast.success("Sfondo predefinito ripristinato.");
           }}
-          className="gap-1.5 rounded-xl bg-white/80 hover:bg-white"
+          className="cursor-pointer gap-1.5 rounded-xl bg-card/80 hover:bg-card"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Ripristina predefinito
         </Button>
       </div>
 
-      {/* Preset Grid */}
+      {/* Light / Dark Mode Selector */}
       <div className="space-y-2.5">
+        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          Modalità Tema
+        </Label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => handleThemeChange("light")}
+            className={`cursor-pointer flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${
+              themeMode === "light"
+                ? "border-primary bg-primary/8 ring-2 ring-primary/25 shadow-xs"
+                : "border-border/80 bg-card/60 hover:bg-card"
+            }`}
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm">
+              <Sun className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-extrabold text-foreground">
+                Tema Chiaro — Liquid Glass
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Vetro traslucido chiaro con sfondo Puzzle Light e Hero a contrasto
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleThemeChange("dark")}
+            className={`cursor-pointer flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${
+              themeMode === "dark"
+                ? "border-primary bg-primary/12 ring-2 ring-primary/30 shadow-xs"
+                : "border-border/80 bg-card/60 hover:bg-card"
+            }`}
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-800 to-indigo-900 text-blue-300 shadow-sm border border-slate-700">
+              <Moon className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-extrabold text-foreground">
+                Tema Scuro — Obsidian Executive
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Vetro fumé scuro OLED con sfondo Puzzle Obsidian coordinato
+              </p>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Preset Grid */}
+      <div className="space-y-2.5 border-t border-border/70 pt-5">
         <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
           Sfondi Predefiniti
         </Label>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {BACKGROUND_PRESETS.map((preset) => {
             const active = settings.preset === preset.id;
+            const previewUrl =
+              themeMode === "dark" ? preset.darkImageUrl : preset.lightImageUrl;
             return (
               <button
                 key={preset.id}
@@ -121,16 +195,16 @@ export function BackgroundSettingsPanel() {
                 onClick={() =>
                   updateAndSave({ ...settings, preset: preset.id })
                 }
-                className={`group overflow-hidden rounded-2xl border text-left transition-all ${
+                className={`cursor-pointer group overflow-hidden rounded-2xl border text-left transition-all ${
                   active
-                    ? "border-primary bg-white ring-2 ring-primary/25 shadow-sm"
-                    : "border-border/80 bg-white/75 hover:border-primary/35 hover:bg-white"
+                    ? "border-primary bg-card ring-2 ring-primary/25 shadow-sm"
+                    : "border-border/80 bg-card/70 hover:border-primary/35 hover:bg-card"
                 }`}
               >
-                <div className="relative h-28 w-full overflow-hidden bg-gradient-to-br from-slate-50 via-blue-50/50 to-slate-100">
-                  {preset.imageUrl ? (
+                <div className="relative h-28 w-full overflow-hidden bg-gradient-to-br from-slate-100 via-blue-50/50 to-slate-200 dark:from-slate-900 dark:to-slate-800">
+                  {previewUrl ? (
                     <img
-                      src={preset.imageUrl}
+                      src={previewUrl}
                       alt={preset.label}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
@@ -167,7 +241,7 @@ export function BackgroundSettingsPanel() {
             Carica un&apos;immagine personalizzata
           </Label>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-primary/10">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-primary/15">
               <Upload className="h-4 w-4" />
               <span>Cambia sfondo da file...</span>
               <input
@@ -185,7 +259,7 @@ export function BackgroundSettingsPanel() {
                 onClick={() =>
                   updateAndSave({ ...settings, preset: "custom" })
                 }
-                className="rounded-xl text-xs font-bold"
+                className="cursor-pointer rounded-xl text-xs font-bold"
               >
                 {settings.preset === "custom"
                   ? "Sfondo personalizzato attivo"
@@ -194,21 +268,21 @@ export function BackgroundSettingsPanel() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-3.5 text-xs text-slate-700 space-y-1">
-            <div className="flex items-center gap-1.5 font-extrabold text-blue-900">
-              <Info className="h-4 w-4 text-blue-600" />
+          <div className="rounded-2xl border border-blue-200/80 dark:border-blue-500/25 bg-blue-50/70 dark:bg-blue-950/40 p-3.5 text-xs text-foreground/85 space-y-1">
+            <div className="flex items-center gap-1.5 font-extrabold text-primary">
+              <Info className="h-4 w-4" />
               Requisiti immagine consigliati
             </div>
             <p>
               • <strong>Risoluzione consigliata:</strong>{" "}
-              {BACKGROUND_RECOMMENDED_RESOLUTION} (formato 16:9 chiaro)
+              {BACKGROUND_RECOMMENDED_RESOLUTION} (formato 16:9)
             </p>
             <p>
               • <strong>Dimensione massima file:</strong>{" "}
               <strong>2 MB</strong> (formati WebP, JPEG, PNG)
             </p>
             {customDimensions && (
-              <p className="text-emerald-700 font-semibold pt-0.5">
+              <p className="text-emerald-600 dark:text-emerald-400 font-semibold pt-0.5">
                 Immagine caricata: {customDimensions}
               </p>
             )}
@@ -216,7 +290,7 @@ export function BackgroundSettingsPanel() {
         </div>
 
         {/* Fine-tuning sliders */}
-        <div className="lg:col-span-5 space-y-4 rounded-2xl border border-border/80 bg-white/60 p-4">
+        <div className="lg:col-span-5 space-y-4 rounded-2xl border border-border/80 bg-card/60 p-4">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs font-bold">
               <span>Intensità / Opacità Sfondo</span>

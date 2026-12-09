@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.7.0] - 2026-12-09 (Autify-Evo — Liquid Glass Light, Obsidian Dark Mode & Dual Puzzle Backdrops)
+
+### Added & Enhanced
+- **Dual Theme System (Light + Dark Mode):**
+  - **Tema Chiaro — Liquid Glass + Hero Contrasto:** vetro traslucido (`blur 26px`, saturazione `180%`) che lascia trasparire i colori dello sfondo *Puzzle Glass Light* (`bg_puzzle_light.jpg`), ancorato dalla **Hero KPI Card blu-indaco a contrasto** (`Copertura Globale` con anello SVG luminoso).
+  - **Tema Scuro — Obsidian Executive Dark:** vetro fumé scuro OLED con sfondo gemello *Puzzle Glass Dark* (`bg_puzzle_dark.jpg`), switch rapido **Sole / Luna** nella Topbar e selettore visuale in **Impostazioni → Aspetto & Sfondo**.
+  - **Preset automatico *Puzzle Glass (Auto Light/Dark)*:** cambia automaticamente tra sfondo Puzzle chiaro e scuro al cambio tema, mantenendo intatta la possibilità di caricare sfondi personalizzati.
+
 ## [5.6.0] - 2026-12-09 (Autify-Evo — Dashboard Bento 4-KPI Layout)
 
 ### Enhanced

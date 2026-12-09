@@ -175,40 +175,131 @@
 .autify-aurora-canvas {
   background-color: var(--background);
   background-image:
-    radial-gradient(at 0% 0%, rgba(59, 99, 246, 0.08) 0px, transparent 48%),
-    radial-gradient(at 100% 0%, rgba(139, 92, 246, 0.07) 0px, transparent 45%),
-    radial-gradient(at 80% 100%, rgba(16, 185, 129, 0.06) 0px, transparent 48%),
-    radial-gradient(at 10% 90%, rgba(245, 158, 11, 0.05) 0px, transparent 42%);
+    radial-gradient(at 0% 0%, rgba(59, 99, 246, 0.12) 0px, transparent 48%),
+    radial-gradient(at 100% 0%, rgba(139, 92, 246, 0.1) 0px, transparent 45%),
+    radial-gradient(at 80% 100%, rgba(16, 185, 129, 0.08) 0px, transparent 48%),
+    radial-gradient(at 10% 90%, rgba(245, 158, 11, 0.08) 0px, transparent 42%);
   background-attachment: fixed;
 }
 
+.dark .autify-aurora-canvas {
+  background-color: #090e1a;
+  background-image:
+    radial-gradient(at 10% 12%, rgba(59, 130, 246, 0.2) 0px, transparent 44%),
+    radial-gradient(at 88% 18%, rgba(16, 185, 129, 0.12) 0px, transparent 40%),
+    radial-gradient(at 72% 88%, rgba(139, 92, 246, 0.16) 0px, transparent 44%);
+}
+
+/* Proposta 1: Liquid Glass (Light) */
 .autify-surface-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.72) 100%);
-  backdrop-filter: blur(20px) saturate(145%);
-  -webkit-backdrop-filter: blur(20px) saturate(145%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 20px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.56) 100%
+  );
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: 22px;
   box-shadow:
-    0 1px 2px rgba(17, 26, 46, 0.04),
-    0 12px 32px -10px rgba(17, 26, 46, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 2px 4px rgba(15, 23, 42, 0.04),
+    0 14px 36px -10px rgba(15, 23, 42, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 .autify-surface-card-hover {
-  transition: box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, background 220ms ease;
+  transition:
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    background 220ms ease;
 }
 
 .autify-surface-card-hover:hover {
   transform: translateY(-2px);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.84) 100%);
-  border-color: rgba(59, 99, 246, 0.3);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+  border-color: rgba(59, 99, 246, 0.34);
   box-shadow:
-    0 4px 12px rgba(17, 26, 46, 0.06),
-    0 18px 36px -8px rgba(59, 99, 246, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 1);
+    0 6px 14px rgba(15, 23, 42, 0.08),
+    0 20px 40px -10px rgba(59, 99, 246, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+/* Proposta 3: Obsidian Executive Dark */
+.dark .autify-surface-card {
+  background: linear-gradient(
+    180deg,
+    rgba(17, 25, 44, 0.74) 0%,
+    rgba(11, 17, 32, 0.66) 100%
+  );
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.35),
+    0 18px 42px -12px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dark .autify-surface-card-hover:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 35, 61, 0.86) 0%,
+    rgba(15, 23, 42, 0.78) 100%
+  );
+  border-color: rgba(96, 165, 250, 0.38);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.45),
+    0 20px 44px -10px rgba(37, 99, 235, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Hero Contrast KPI Card */
+.autify-hero-kpi {
+  background: linear-gradient(135deg, #1d4ed8 0%, #3b63f6 52%, #6366f1 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 22px;
+  box-shadow:
+    0 18px 38px -12px rgba(37, 99, 235, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.autify-hero-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 22px 44px -10px rgba(37, 99, 235, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
 .dark {
+  color-scheme: dark;
+  --background: #090e1a;
+  --foreground: #f8fafc;
+  --card: #11192c;
+  --card-foreground: #f8fafc;
+  --popover: #11192c;
+  --popover-foreground: #f8fafc;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #1e293b;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #1e293b;
+  --accent-foreground: #93c5fd;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: rgba(148, 163, 184, 0.2);
+  --input: rgba(148, 163, 184, 0.24);
+  --ring: #60a5fa;
   --legend: oklch(0.21 0.006 285.885);
   --legend-foreground: oklch(0.985 0 0);
   --legend-muted: oklch(0.274 0.006 286.033);

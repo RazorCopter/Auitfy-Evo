@@ -403,7 +403,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
       {/* Hero Command Banner */}
       <motion.div
         variants={fadeSlideUpVariants}
-        className="autify-surface-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-white/90 via-white/80 to-blue-50/60"
+        className="autify-surface-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4"
       >
         <div className="flex items-center gap-4">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25">
@@ -414,7 +414,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
               <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-primary">
                 Panoramica Operativa
               </p>
-              <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
                 {stats ? `${stats.copertura_scale.coperti_percentuale}% copertura` : "Live"}
               </span>
             </div>
@@ -425,7 +425,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
         </div>
         <div className="flex items-center gap-2.5">
           {lastUpdated && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-white/90 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/80 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-xs">
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
               <Clock className="h-3.5 w-3.5" />
               Aggiornato alle {lastUpdated}
@@ -436,7 +436,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
             size="sm"
             onClick={loadStats}
             disabled={loading}
-            className="cursor-pointer gap-1.5 rounded-xl bg-white/90 font-semibold shadow-xs hover:bg-white"
+            className="cursor-pointer gap-1.5 rounded-xl bg-card/80 font-semibold shadow-xs hover:bg-card"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -446,54 +446,83 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
         </div>
       </motion.div>
 
-      {/* 4 Bento KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {/* KPI 1: Copertura Globale */}
-        <motion.div
+      {/* 4 Bento KPI Cards (Hero Contrast Card + 3 Liquid Glass KPI Cards) */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-12">
+        {/* KPI 1: Contrast Hero Card — Copertura Globale */}
+        <motion.button
+          type="button"
           variants={fadeSlideUpVariants}
           onClick={() => onNavigateToUsers({ filter: "incompleti" })}
-          className="cursor-pointer autify-surface-card autify-surface-card-hover relative overflow-hidden p-5 flex flex-col justify-between gap-3"
+          className="cursor-pointer autify-hero-kpi xl:col-span-4 p-5 flex items-center justify-between gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
         >
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-purple-500" />
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Copertura Globale
-              </p>
-              <div className="mt-1.5 text-3xl font-extrabold text-foreground tabular-nums">
-                {stats ? (
-                  <NumberFlow
-                    value={Math.round(stats.copertura_scale.coperti_percentuale ?? 0)}
-                    suffix="%"
-                  />
-                ) : (
-                  "—"
-                )}
-              </div>
-              <p className="mt-1 text-xs font-medium text-muted-foreground">
-                {stats?.utenze_coperte ?? 0} su {stats?.totale_utenze_attive ?? 0} utenze coperte
-              </p>
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/80">
+              Copertura Globale
+            </p>
+            <div className="mt-1.5 text-4xl font-extrabold text-white tabular-nums leading-none">
+              {stats ? (
+                <NumberFlow
+                  value={Math.round(
+                    stats.copertura_scale.coperti_percentuale ?? 0
+                  )}
+                  suffix="%"
+                />
+              ) : (
+                "—"
+              )}
             </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/20">
-              <PieChart className="h-5 w-5" />
-            </div>
+            <p className="mt-2 text-xs font-medium text-white/85">
+              {stats?.utenze_coperte ?? 0} su {stats?.totale_utenze_attive ?? 0}{" "}
+              utenze con ciclo completo
+            </p>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-500"
-              style={{
-                width: `${Math.min(100, Math.round(stats?.copertura_scale.coperti_percentuale ?? 0))}%`,
-              }}
+          <svg
+            width="76"
+            height="76"
+            viewBox="0 0 80 80"
+            className="shrink-0"
+            aria-hidden="true"
+          >
+            <circle
+              cx="40"
+              cy="40"
+              r="32"
+              fill="none"
+              stroke="rgba(255,255,255,0.22)"
+              strokeWidth="8"
             />
-          </div>
-        </motion.div>
+            <circle
+              cx="40"
+              cy="40"
+              r="32"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="8"
+              strokeLinecap="round"
+              strokeDasharray="201"
+              strokeDashoffset={
+                201 -
+                (201 *
+                  Math.min(
+                    100,
+                    Math.max(
+                      0,
+                      Math.round(stats?.copertura_scale.coperti_percentuale ?? 0)
+                    )
+                  )) /
+                  100
+              }
+              transform="rotate(-90 40 40)"
+              className="transition-all duration-700"
+            />
+          </svg>
+        </motion.button>
 
         {/* KPI 2: Utenze Attive */}
         <motion.div
           variants={fadeSlideUpVariants}
-          className="autify-surface-card autify-surface-card-hover relative overflow-hidden p-5 flex flex-col justify-between gap-3"
+          className="autify-surface-card autify-surface-card-hover xl:col-span-2 relative overflow-hidden p-5 flex flex-col justify-between gap-3"
         >
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-sky-400" />
           <div className="flex items-start justify-between">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -507,10 +536,10 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 )}
               </div>
               <p className="mt-1 text-xs font-medium text-muted-foreground">
-                su {stats?.totale_utenze ?? 0} totali in archivio
+                su {stats?.totale_utenze ?? 0} in archivio
               </p>
             </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md shadow-blue-500/20">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
               <Users className="h-5 w-5" />
             </div>
           </div>
@@ -518,7 +547,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
             <AreaSparkline
               data={trendSeries}
               dataKey="valutazioni"
-              height={36}
+              height={34}
               color="var(--chart-1)"
               fill="gradient"
               {...sparkHover.sparklineProps}
@@ -529,9 +558,8 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
         {/* KPI 3: Valutazioni Attive */}
         <motion.div
           variants={fadeSlideUpVariants}
-          className="autify-surface-card autify-surface-card-hover relative overflow-hidden p-5 flex flex-col justify-between gap-3"
+          className="autify-surface-card autify-surface-card-hover xl:col-span-3 relative overflow-hidden p-5 flex flex-col justify-between gap-3"
         >
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-400" />
           <div className="flex items-start justify-between">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -558,7 +586,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                   : `${stats?.utenze_coperte ?? 0} utenze coperte`}
               </p>
             </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/20">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               <ClipboardCheck className="h-5 w-5" />
             </div>
           </div>
@@ -566,7 +594,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
             <LineSparkline
               data={trendSeries}
               dataKey="valutazioni"
-              height={36}
+              height={34}
               color="var(--chart-3)"
               endDot
               {...sparkHover.sparklineProps}
@@ -577,9 +605,8 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
         {/* KPI 4: Scale Mancanti */}
         <motion.div
           variants={fadeSlideUpVariants}
-          className="autify-surface-card autify-surface-card-hover relative overflow-hidden p-5 flex flex-col justify-between gap-3"
+          className="autify-surface-card autify-surface-card-hover xl:col-span-3 relative overflow-hidden p-5 flex flex-col justify-between gap-3"
         >
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-400" />
           <div className="flex items-start justify-between">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -592,32 +619,32 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 {stats?.utenze_da_completare ?? 0} utenze da completare
               </p>
             </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/20">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
               <AlertTriangle className="h-5 w-5" />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-border/70">
-            <div className="rounded-xl bg-blue-50/80 px-2 py-1 text-center">
-              <p className="text-[10px] font-bold uppercase text-blue-700/80">
+            <div className="rounded-xl bg-blue-500/10 px-2 py-1 text-center">
+              <p className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">
                 POS
               </p>
-              <p className="text-xs font-extrabold text-blue-800 tabular-nums">
+              <p className="text-xs font-extrabold text-blue-800 dark:text-blue-200 tabular-nums">
                 {stats?.copertura_scale.pos_mancanti ?? 0}
               </p>
             </div>
-            <div className="rounded-xl bg-violet-50/80 px-2 py-1 text-center">
-              <p className="text-[10px] font-bold uppercase text-violet-700/80">
+            <div className="rounded-xl bg-violet-500/10 px-2 py-1 text-center">
+              <p className="text-[10px] font-bold uppercase text-violet-700 dark:text-violet-300">
                 San Martín
               </p>
-              <p className="text-xs font-extrabold text-violet-800 tabular-nums">
+              <p className="text-xs font-extrabold text-violet-800 dark:text-violet-200 tabular-nums">
                 {stats?.copertura_scale.san_martin_mancanti ?? 0}
               </p>
             </div>
-            <div className="rounded-xl bg-amber-50/80 px-2 py-1 text-center">
-              <p className="text-[10px] font-bold uppercase text-amber-700/80">
+            <div className="rounded-xl bg-amber-500/10 px-2 py-1 text-center">
+              <p className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
                 SIS
               </p>
-              <p className="text-xs font-extrabold text-amber-800 tabular-nums">
+              <p className="text-xs font-extrabold text-amber-800 dark:text-amber-200 tabular-nums">
                 {stats?.copertura_scale.sis_mancanti ?? 0}
               </p>
             </div>
@@ -670,7 +697,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
           className="autify-surface-card p-6 xl:col-span-5 flex flex-col justify-between gap-5"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
               <PieChart className="h-5 w-5" />
             </div>
             <div>
@@ -746,7 +773,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
         >
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
@@ -796,7 +823,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                     onClick={() =>
                       onNavigateToUsers({ search: meta.displayName })
                     }
-                    className="cursor-pointer group flex w-full items-center justify-between gap-3 rounded-2xl border border-transparent bg-secondary/40 px-3 py-2.5 text-left transition-all hover:border-primary/25 hover:bg-white hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="cursor-pointer group flex w-full items-center justify-between gap-3 rounded-2xl border border-transparent bg-secondary/45 px-3 py-2.5 text-left transition-all hover:border-primary/25 hover:bg-card/90 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
@@ -837,7 +864,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
         >
           <div className="flex items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
                 <TrendingUp className="h-5 w-5" />
               </div>
               <div>
@@ -899,7 +926,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
           className="autify-surface-card p-6 xl:col-span-5 flex flex-col justify-between"
         >
           <div className="flex items-center gap-3 mb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400">
               <BarChart3 className="h-5 w-5" />
             </div>
             <div>

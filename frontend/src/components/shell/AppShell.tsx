@@ -16,17 +16,24 @@ import {
   Eye,
   PlusCircle,
   ImageIcon,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { AINotification, AuthSession } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { AUTIFY_SPRING } from "@/lib/motion/presets";
 import {
+  applyThemeModeToDom,
   DEFAULT_BACKGROUND_SETTINGS,
   loadBackgroundSettings,
+  loadThemeMode,
   resolveBackgroundImageUrl,
+  saveThemeMode,
   subscribeBackgroundSettings,
+  subscribeThemeMode,
   type BackgroundSettings,
+  type ThemeMode,
 } from "@/lib/theme/background";
 import { ConnectionStatusIndicator } from "@/components/shell/ConnectionStatusIndicator";
 import { NotificationBell } from "@/components/shell/NotificationBell";
@@ -147,14 +154,29 @@ export function AppShell({
   const [bgSettings, setBgSettings] = useState<BackgroundSettings>(
     DEFAULT_BACKGROUND_SETTINGS
   );
+  const [themeMode, setThemeMode] = useState<ThemeMode>("light");
   const prefersReduced = useReducedMotion();
 
   useEffect(() => {
     setBgSettings(loadBackgroundSettings());
-    return subscribeBackgroundSettings(setBgSettings);
+    const initialMode = loadThemeMode();
+    setThemeMode(initialMode);
+    applyThemeModeToDom(initialMode);
+    const unsubBg = subscribeBackgroundSettings(setBgSettings);
+    const unsubTheme = subscribeThemeMode(setThemeMode);
+    return () => {
+      unsubBg();
+      unsubTheme();
+    };
   }, []);
 
-  const bgImageUrl = resolveBackgroundImageUrl(bgSettings);
+  const toggleThemeMode = () => {
+    const next: ThemeMode = themeMode === "dark" ? "light" : "dark";
+    setThemeMode(next);
+    saveThemeMode(next);
+  };
+
+  const bgImageUrl = resolveBackgroundImageUrl(bgSettings, themeMode);
 
   const currentNav =
     NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
@@ -200,7 +222,12 @@ export function AppShell({
               transform: bgSettings.blur > 0 ? "scale(1.03)" : undefined,
             }}
           />
-          <div className="absolute inset-0 bg-white/15" />
+          <div
+            className={cn(
+              "absolute inset-0 transition-colors duration-300",
+              themeMode === "dark" ? "bg-slate-950/20" : "bg-white/10"
+            )}
+          />
         </div>
       )}
 
@@ -208,11 +235,15 @@ export function AppShell({
       <motion.aside
         animate={{ width: expanded ? 228 : 78 }}
         transition={prefersReduced ? { duration: 0.1 } : AUTIFY_SPRING}
-        className="relative hidden md:flex md:my-3 md:ml-3 md:h-[calc(100vh-1.5rem)] md:sticky md:top-3 shrink-0 flex-col rounded-[24px] border border-white/85 bg-white/82 backdrop-blur-xl shadow-[0_12px_36px_-12px_rgba(17,26,46,0.12)] z-20 overflow-hidden"
+        className="relative hidden md:flex md:my-3 md:ml-3 md:h-[calc(100vh-1.5rem)] md:sticky md:top-3 shrink-0 flex-col rounded-[24px] border border-white/75 dark:border-slate-700/40 bg-white/62 dark:bg-slate-900/72 backdrop-blur-2xl shadow-[0_14px_38px_-12px_rgba(15,23,42,0.16)] dark:shadow-[0_18px_42px_-12px_rgba(0,0,0,0.65)] z-20 overflow-hidden"
       >
         <div className="flex items-center justify-center px-3 pt-5 pb-4">
           <img
-            src="/images/logo_autify_int.png"
+            src={
+              themeMode === "dark"
+                ? "/images/logoAutifyDark.png"
+                : "/images/logo_autify_int.png"
+            }
             alt="Autify"
             className={cn(
               "w-auto object-contain transition-all duration-200",
@@ -408,7 +439,7 @@ export function AppShell({
 
         {/* Desktop Unified Glass Topbar */}
         <div className="hidden md:block px-4 sm:px-6 lg:px-8 pt-3 z-20">
-          <div className="mx-auto max-w-[1640px] flex items-center justify-between gap-4 rounded-2xl border border-white/85 bg-white/72 backdrop-blur-xl px-4 py-2 shadow-[0_6px_24px_-10px_rgba(17,26,46,0.08)]">
+          <div className="mx-auto max-w-[1640px] flex items-center justify-between gap-4 rounded-2xl border border-white/75 dark:border-slate-700/40 bg-white/60 dark:bg-slate-900/72 backdrop-blur-2xl px-4 py-2 shadow-[0_8px_28px_-10px_rgba(15,23,42,0.12)] dark:shadow-[0_12px_32px_-10px_rgba(0,0,0,0.55)]">
             <div className="flex items-center gap-2.5 text-xs font-bold text-muted-foreground">
               <span className="inline-block h-2 w-2 rounded-full bg-primary" />
               <span className="uppercase tracking-wider">Autify-Evo</span>
@@ -420,12 +451,30 @@ export function AppShell({
                 <Button
                   size="sm"
                   onClick={onQuickCompile}
-                  className="h-8 gap-1.5 rounded-xl text-xs font-bold shadow-xs"
+                  className="cursor-pointer h-8 gap-1.5 rounded-xl text-xs font-bold shadow-xs"
                 >
                   <PlusCircle className="h-3.5 w-3.5" />
                   Nuova Valutazione
                 </Button>
               )}
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={toggleThemeMode}
+                title={
+                  themeMode === "dark"
+                    ? "Passa al tema chiaro (Liquid Glass)"
+                    : "Passa al tema scuro (Obsidian Dark)"
+                }
+                aria-label="Cambia tema chiaro o scuro"
+                className="cursor-pointer h-8 w-8 rounded-xl text-muted-foreground hover:bg-white/80 dark:hover:bg-slate-800 hover:text-foreground"
+              >
+                {themeMode === "dark" ? (
+                  <Sun className="h-4 w-4 text-amber-400" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+              </Button>
               {onOpenBackgroundSettings && (
                 <Button
                   variant="ghost"
@@ -433,7 +482,7 @@ export function AppShell({
                   onClick={onOpenBackgroundSettings}
                   title="Cambia sfondo interfaccia"
                   aria-label="Cambia sfondo interfaccia"
-                  className="h-8 w-8 rounded-xl text-muted-foreground hover:bg-white hover:text-foreground"
+                  className="cursor-pointer h-8 w-8 rounded-xl text-muted-foreground hover:bg-white/80 dark:hover:bg-slate-800 hover:text-foreground"
                 >
                   <ImageIcon className="h-4 w-4" />
                 </Button>
