@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.6.0] - 2026-12-09 (Autify-Evo — Dashboard Bento 4-KPI Layout)
+
+### Enhanced
+- **Dashboard (`DashboardView.tsx`):** ristrutturata la parte superiore in un layout **Bento a 4 KPI** (*Copertura Globale* con progress bar interattiva, *Utenze Attive*, *Valutazioni Attive*, *Scale Mancanti*) incorniciato da un **Hero Command Banner** unificato.
+
 ## [5.5.0] - 2026-12-08 (Autify-Evo — Dashboard Polish ui-ux-pro-max)
 
 ### Enhanced
