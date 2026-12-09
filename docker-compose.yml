@@ -55,7 +55,7 @@ services:
         - CACHE_BUST=5.7.2
     pull_policy: build
     ports:
-      - "${AUTIFY_HTTP_BIND:-127.0.0.1}:8090:80"
+      - "${AUTIFY_HTTP_BIND:-0.0.0.0}:8090:80"
     depends_on:
       autify-api:
         condition: service_healthy
