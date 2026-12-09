@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.7.1] - 2026-12-09 (Autify-Evo — Sfondi Dark dedicati Architectural Glass & Seta Astratta)
+
+### Added
+- Aggiunti gli sfondi Dark dedicati `bg_architectural_dark.jpg` (*Architectural Glass*) e `bg_abstract_dark.jpg` (*Seta Astratta*) in `background.ts`, così ogni preset ha la propria controparte coerente sia in tema chiaro che scuro.
+
 ## [5.7.0] - 2026-12-09 (Autify-Evo — Liquid Glass Light, Obsidian Dark Mode & Dual Puzzle Backdrops)
 
 ### Added & Enhanced

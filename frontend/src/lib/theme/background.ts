@@ -44,14 +44,14 @@ export const BACKGROUND_PRESETS: {
     label: "Architectural Glass",
     description: "Onde minimali in vetro satinato",
     lightImageUrl: "/images/bg_architectural_light.jpg",
-    darkImageUrl: "/images/bg_puzzle_dark.jpg",
+    darkImageUrl: "/images/bg_architectural_dark.jpg",
   },
   {
     id: "abstract",
     label: "Seta Astratta",
     description: "Sfondo a velature morbide",
     lightImageUrl: "/images/dashboard/10_canvas_abstract.jpg",
-    darkImageUrl: "/images/bg_puzzle_dark.jpg",
+    darkImageUrl: "/images/bg_abstract_dark.jpg",
   },
   {
     id: "minimal",
