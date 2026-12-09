@@ -64,7 +64,7 @@ services:
   # DATABASE
   autify-db:
     networks: [data]
-    image: mongo:8.0.38@sha256:9441accde1ef1963cd2c03f8b375d0eec1ee087fb5735a4a688023e4f4
+    image: mongo:8.0.38@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
     command: ["mongod", "--replSet", "autify-rs", "--bind_ip_all"]
     restart: unless-stopped
     healthcheck:
