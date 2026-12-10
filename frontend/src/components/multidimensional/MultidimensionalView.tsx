@@ -56,6 +56,15 @@ interface MultidimensionalViewProps {
   onStartEvaluation?: (scaleId?: string) => void;
 }
 
+const COMPARE_PALETTE = [
+  "#F59E0B",
+  "#10B981",
+  "#8B5CF6",
+  "#EC4899",
+  "#06B6D4",
+  "#EF4444",
+];
+
 const LOADING_MESSAGES = [
   "Inizializzazione modulo psicometrico...",
   "Elaborazione correlazioni POS e San Martín...",
@@ -178,6 +187,7 @@ export function MultidimensionalView({
   // Confronto Multi-Scala ("compare_qdv") vs Singola Scala (scaleId) + Confronto Storico
   const [viewSelection, setViewSelection] = useState<string>("compare_qdv");
   const [compareMode, setCompareMode] = useState(false);
+  const [selectedCompareIds, setSelectedCompareIds] = useState<string[]>([]);
 
   // AI Composer C5
   const [selectedEvalIds, setSelectedEvalIds] = useState<string[]>([]);
@@ -495,6 +505,24 @@ export function MultidimensionalView({
     [scales, viewSelection]
   );
 
+  // Reset/preselect historical comparison when patient, scale, or compareMode changes
+  useEffect(() => {
+    if (!selectedScale) {
+      setSelectedCompareIds([]);
+      return;
+    }
+    const hist = histories[selectedScale.id] ?? [];
+    if (!compareMode || hist.length < 2) {
+      setSelectedCompareIds([]);
+      return;
+    }
+    const validPrevIds = new Set(hist.slice(1).map((ev) => ev.id_valutazione));
+    setSelectedCompareIds((prev) => {
+      const kept = prev.filter((id) => validPrevIds.has(id));
+      return kept.length > 0 ? kept : [hist[1].id_valutazione];
+    });
+  }, [patient.id, selectedScale, histories, compareMode]);
+
   const singleScaleProfile = useMemo(() => {
     if (!selectedScale) return null;
     const hist = histories[selectedScale.id] ?? [];
@@ -510,6 +538,11 @@ export function MultidimensionalView({
         radarMetrics: [],
         radarData: [],
         domainChips: [],
+        previousEvaluations: [] as {
+          id: string;
+          date: string;
+          label: string;
+        }[],
       };
     }
 
@@ -531,30 +564,63 @@ export function MultidimensionalView({
       });
     }
 
+    const latestDate = latest?.data_compilazione?.slice(0, 10) ?? "";
     const series = [
       {
-        label: `${selectedScale.nome} (Ultima)`,
+        label: latestDate ? `Ultima (${latestDate})` : `${selectedScale.nome} (Ultima)`,
         color: "#3B63F6",
         values: currentValues,
       },
     ];
 
-    if (compareMode && hist.length > 1) {
-      const prevEval = hist[1];
-      const prevValues: Record<string, number> = {};
-      for (const dom of prevEval.domini) {
-        const maxPerItem = kind === "san_martin" ? 4 : 3;
-        const max = Math.max(1, dom.num_domande * maxPerItem);
-        prevValues[dom.codice] = Math.min(
-          100,
-          Math.max(0, Math.round((dom.punteggio_totale / max) * 100))
-        );
+    const prevList = hist.slice(1);
+    const dateCounts = new Map<string, number>();
+    for (const ev of prevList) {
+      const d = ev.data_compilazione.slice(0, 10);
+      dateCounts.set(d, (dateCounts.get(d) ?? 0) + 1);
+    }
+
+    const previousEvaluations = prevList.map((ev) => {
+      const d = ev.data_compilazione.slice(0, 10);
+      const isDuplicateDate = (dateCounts.get(d) ?? 0) > 1;
+      const op = ev.nome_operatore ? ` · ${ev.nome_operatore}` : "";
+      const shortId = ` · #${ev.id_valutazione.slice(0, 6)}`;
+      return {
+        id: ev.id_valutazione,
+        date: d,
+        label: isDuplicateDate ? `${d}${op}${shortId}` : d,
+      };
+    });
+
+    if (compareMode && prevList.length > 0 && selectedCompareIds.length > 0) {
+      const selectedSet = new Set(selectedCompareIds);
+      let colorIdx = 0;
+      for (const prevEval of prevList) {
+        if (!selectedSet.has(prevEval.id_valutazione)) continue;
+        const prevAn = analyses[prevEval.id_valutazione];
+        const prevValues: Record<string, number> = {};
+        if (prevAn?.domini?.length) {
+          for (const dom of prevAn.domini) {
+            prevValues[dom.codice] = computeNormalizedDomainPct(dom, kind);
+          }
+        } else {
+          for (const dom of prevEval.domini) {
+            const maxPerItem = kind === "san_martin" ? 4 : 3;
+            const max = Math.max(1, dom.num_domande * maxPerItem);
+            prevValues[dom.codice] = Math.min(
+              100,
+              Math.max(0, Math.round((dom.punteggio_totale / max) * 100))
+            );
+          }
+        }
+        const meta = previousEvaluations.find((p) => p.id === prevEval.id_valutazione);
+        series.push({
+          label: meta?.label ?? prevEval.data_compilazione.slice(0, 10),
+          color: COMPARE_PALETTE[colorIdx % COMPARE_PALETTE.length],
+          values: prevValues,
+        });
+        colorIdx += 1;
       }
-      series.push({
-        label: `${selectedScale.nome} (Precedente)`,
-        color: "#F59E0B",
-        values: prevValues,
-      });
     }
 
     return {
@@ -563,8 +629,9 @@ export function MultidimensionalView({
       radarMetrics: metrics,
       radarData: series,
       domainChips,
+      previousEvaluations,
     };
-  }, [selectedScale, histories, analyses, compareMode]);
+  }, [selectedScale, histories, analyses, compareMode, selectedCompareIds]);
 
   const { qdvScales, behaviorScales } = useMemo(() => {
     const qdv: Scale[] = [];
@@ -755,21 +822,47 @@ export function MultidimensionalView({
               Nuova Valutazione
             </Button>
           )}
-          {viewSelection !== "compare_qdv" && (
-            <Button
-              variant={compareMode ? "default" : "outline"}
-              size="sm"
-              onClick={() => setCompareMode((v) => !v)}
-              className={
-                compareMode
-                  ? "gap-1.5 rounded-xl font-bold shadow-xs"
-                  : "gap-1.5 rounded-xl bg-white/80 dark:bg-card font-bold"
-              }
-            >
-              <GitCompare className="h-4 w-4" />
-              {compareMode ? "Confronto Storico Attivo" : "Confronta Storico"}
-            </Button>
-          )}
+          {viewSelection !== "compare_qdv" && (() => {
+            const canCompareHistory =
+              Boolean(selectedScale) &&
+              (histories[selectedScale!.id]?.length ?? 0) > 1;
+            return (
+              <Button
+                variant={compareMode && canCompareHistory ? "default" : "outline"}
+                size="sm"
+                disabled={!canCompareHistory}
+                title={
+                  canCompareHistory
+                    ? "Confronta l'ultima valutazione con le precedenti"
+                    : "Servono almeno 2 compilazioni della stessa scala per confrontare lo storico"
+                }
+                onClick={() => {
+                  setCompareMode((prev) => {
+                    const next = !prev;
+                    if (next && selectedScale) {
+                      const hist = histories[selectedScale.id] ?? [];
+                      setSelectedCompareIds(
+                        hist.length > 1 ? [hist[1].id_valutazione] : []
+                      );
+                    } else {
+                      setSelectedCompareIds([]);
+                    }
+                    return next;
+                  });
+                }}
+                className={
+                  compareMode && canCompareHistory
+                    ? "gap-1.5 rounded-xl font-bold shadow-xs"
+                    : "gap-1.5 rounded-xl bg-white/80 dark:bg-card font-bold"
+                }
+              >
+                <GitCompare className="h-4 w-4" />
+                {compareMode && canCompareHistory
+                  ? "Confronto Storico Attivo"
+                  : "Confronta Storico"}
+              </Button>
+            );
+          })()}
         </div>
       </div>
 
@@ -906,7 +999,7 @@ export function MultidimensionalView({
                 ) : singleScaleProfile &&
                   singleScaleProfile.radarMetrics.length >= 3 ? (
                   <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-center">
-                    <div className="lg:col-span-6 flex justify-center">
+                    <div className="lg:col-span-6 flex flex-col items-center gap-3">
                       <RadarChart
                         data={singleScaleProfile.radarData}
                         metrics={singleScaleProfile.radarMetrics}
@@ -919,6 +1012,71 @@ export function MultidimensionalView({
                           <RadarArea key={idx} index={idx} />
                         ))}
                       </RadarChart>
+
+                      {/* Legenda serie attive */}
+                      <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">
+                        {singleScaleProfile.radarData.map((s) => (
+                          <span key={s.label} className="inline-flex items-center gap-1.5">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: s.color }}
+                            />
+                            <span className="text-foreground">{s.label}</span>
+                          </span>
+                        ))}
+                      </div>
+
+                      {/* Selettore multiplo valutazioni precedenti */}
+                      {compareMode &&
+                        singleScaleProfile.previousEvaluations.length > 0 && (
+                          <div className="w-full rounded-2xl border border-border/80 bg-secondary/40 p-3 space-y-2">
+                            <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                              <span>
+                                Valutazioni precedenti da confrontare (
+                                {selectedCompareIds.length}/
+                                {singleScaleProfile.previousEvaluations.length})
+                              </span>
+                              {selectedCompareIds.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedCompareIds([])}
+                                  className="text-primary hover:underline normal-case font-semibold"
+                                >
+                                  Deseleziona tutte
+                                </button>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {singleScaleProfile.previousEvaluations.map((ev) => {
+                                const checked = selectedCompareIds.includes(ev.id);
+                                return (
+                                  <label
+                                    key={ev.id}
+                                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                                      checked
+                                        ? "border-primary/50 bg-primary/10 text-foreground"
+                                        : "border-border bg-card text-muted-foreground hover:text-foreground"
+                                    }`}
+                                  >
+                                    <Checkbox
+                                      checked={checked}
+                                      onCheckedChange={(v) => {
+                                        setSelectedCompareIds((prev) =>
+                                          v
+                                            ? prev.includes(ev.id)
+                                              ? prev
+                                              : [...prev, ev.id]
+                                            : prev.filter((id) => id !== ev.id)
+                                        );
+                                      }}
+                                    />
+                                    <span>{ev.label}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                     </div>
                     <div className="lg:col-span-6 space-y-2">
                       {singleScaleProfile.domainChips.map((dc) => (
