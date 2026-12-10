@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.14.3] - 2026-12-10 (Autify-Evo — Transizione Fluida Bradipo Particellare → Statico)
+
+### Fixed
+- **Animazione bloccata in Nuova Valutazione (`CompileView.tsx`):** `bradipo-particelle.webp` è un'immagine a singolo fotogramma; aggiunta animazione fluida (`scale + rotate + pulse` → cross-fade a `1.2s` verso `bradipo-statico.webp`) così l'ingresso risulta continuo e naturale.
+
 ## [5.14.2] - 2026-12-10 (Autify-Evo — Sfondo Bianco per Sfera Particellare IA)
 
 ### Changed
