@@ -105,7 +105,8 @@ export function CompileView({
       <StandardWizardView
         patient={selectedPatient}
         scaleId={selectedScaleId}
-        defaultOperator={defaultOperator}
+        defaultOperator={selectedPatient.operatore_referente || defaultOperator}
+        loggedOperator={defaultOperator}
         onCancel={() => setActiveWizard("none")}
         onCompleted={() => {
           setActiveWizard("none");
@@ -120,7 +121,8 @@ export function CompileView({
       <SisWizardView
         patient={selectedPatient}
         scaleId={selectedScaleId}
-        defaultOperator={defaultOperator}
+        defaultOperator={selectedPatient.operatore_referente || defaultOperator}
+        loggedOperator={defaultOperator}
         onCancel={() => setActiveWizard("none")}
         onCompleted={() => {
           setActiveWizard("none");
@@ -178,6 +180,7 @@ export function CompileView({
                 {patients.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.cognome} {p.nome} ({p.id})
+                    {p.operatore_referente ? ` · Ref: ${p.operatore_referente}` : ""}
                   </option>
                 ))}
               </select>

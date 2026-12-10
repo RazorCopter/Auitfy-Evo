@@ -24,6 +24,7 @@ export interface Patient {
   sesso?: string | null;
   note?: string | null;
   foto_url?: string | null;
+  operatore_referente?: string | null;
   attivo: boolean;
   ultimo_pos_compilato?: string | null;
   ultimo_san_martin_compilato?: string | null;
@@ -54,5 +55,6 @@ export interface PatientUpsertRequest {
   sesso?: string | null;
   note?: string | null;
   foto_url?: string | null;
+  operatore_referente?: string | null;
   attivo?: boolean;
 }

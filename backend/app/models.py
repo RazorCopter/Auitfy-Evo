@@ -81,6 +81,7 @@ class Patient(BaseModel):
     sesso: Optional[str] = None
     note: Optional[str] = None
     foto_url: Optional[str] = Field(default=None, max_length=500000)
+    operatore_referente: Optional[str] = Field(default=None, max_length=100)
     attivo: bool = True
     ultimo_pos_compilato: Optional[str] = None
     ultimo_san_martin_compilato: Optional[str] = None
@@ -231,6 +232,7 @@ class Evaluation(BaseModel):
         return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
     nome_operatore: Optional[str] = ""
+    operatore_compilatore: Optional[str] = None
     nome_intervistato: Optional[str] = None
     demographics: Optional[dict] = None
     snapshot_scala: Optional[dict] = None
@@ -263,6 +265,7 @@ class AggregatedEvaluation(BaseModel):
     anno: int
     data_compilazione: datetime
     nome_operatore: str
+    operatore_compilatore: Optional[str] = None
     nome_intervistato: Optional[str] = None
     demographics: Optional[dict] = None
     domini: List[DomainScore]

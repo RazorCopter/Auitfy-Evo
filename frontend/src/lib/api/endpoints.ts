@@ -29,6 +29,7 @@ import type {
   LicenseStatus,
   LoginRequest,
   LoginResponse,
+  OperatorSummary,
   PaginatedPatients,
   Patient,
   PatientStatusFilter,
@@ -62,6 +63,8 @@ export const autifyApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  getOperators: () => apiRequest<OperatorSummary[]>("/api/admin/operators"),
 
   getUsers: () => apiRequest<UserResponse[]>("/api/admin/users"),
 

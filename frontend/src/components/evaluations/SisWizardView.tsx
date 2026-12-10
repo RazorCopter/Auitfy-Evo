@@ -9,10 +9,11 @@ import {
   CheckCircle2,
   Save,
   ShieldAlert,
+  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
-import type { Answer, Patient, Scale, ScaleSection, SISItemResponse } from "@/lib/types";
+import type { Answer, OperatorSummary, Patient, Scale, ScaleSection, SISItemResponse } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,6 +25,7 @@ interface SisWizardViewProps {
   patient: Patient;
   scaleId: string;
   defaultOperator?: string;
+  loggedOperator?: string;
   onCancel: () => void;
   onCompleted: () => void;
 }
@@ -80,17 +82,21 @@ export function SisWizardView({
   patient,
   scaleId,
   defaultOperator = "",
+  loggedOperator = "",
   onCancel,
   onCompleted,
 }: SisWizardViewProps) {
   const [scale, setScale] = useState<Scale | null>(null);
+  const [operators, setOperators] = useState<OperatorSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [macroStep, setMacroStep] = useState(0);
 
   // Intake
   const [compileDate, setCompileDate] = useState(todayInRome);
-  const [operatorName, setOperatorName] = useState(defaultOperator);
+  const [operatorName, setOperatorName] = useState(
+    patient.operatore_referente || defaultOperator || loggedOperator
+  );
   const [intervieweeName, setIntervieweeName] = useState("");
   const [livelloAssistenza, setLivelloAssistenza] = useState("");
   const [livelloDipendenza, setLivelloDipendenza] = useState("");
@@ -134,6 +140,9 @@ export function SisWizardView({
       }
     };
     load();
+    autifyApi.getOperators().then((list) => {
+      if (active) setOperators(list);
+    }).catch(() => {});
     return () => {
       active = false;
     };
@@ -420,12 +429,28 @@ export function SisWizardView({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Educatore / Operatore</Label>
-                <Input
+                <Label>Educatore / Operatore Responsabile</Label>
+                <select
                   value={operatorName}
                   onChange={(e) => setOperatorName(e.target.value)}
-                  className="rounded-xl"
-                />
+                  className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm font-medium"
+                >
+                  {operatorName &&
+                    !operators.some((op) => op.username === operatorName) && (
+                      <option value={operatorName}>{operatorName}</option>
+                    )}
+                  {operators.map((op) => {
+                    const tags: string[] = [];
+                    if (patient.operatore_referente === op.username) tags.push("Referente");
+                    if (loggedOperator === op.username) tags.push("Tu");
+                    return (
+                      <option key={op.username} value={op.username}>
+                        {op.username}
+                        {tags.length ? ` (${tags.join(" · ")})` : ""}
+                      </option>
+                    );
+                  })}
+                </select>
               </div>
               <div className="space-y-1.5">
                 <Label>Intervistato principale</Label>
@@ -436,6 +461,20 @@ export function SisWizardView({
                 />
               </div>
             </div>
+
+            {loggedOperator &&
+              operatorName.trim() &&
+              operatorName.trim().toLowerCase() !== loggedOperator.trim().toLowerCase() && (
+                <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-200">
+                  <UserCheck className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <p className="leading-relaxed">
+                    <strong>Compilazione per conto di {operatorName}:</strong> nei documenti
+                    PDF finali figurerà <strong>{operatorName}</strong> come operatore
+                    responsabile, mentre il Registro Eventi traccerà che l&apos;operazione è
+                    stata eseguita da <strong>{loggedOperator}</strong>.
+                  </p>
+                </div>
+              )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">

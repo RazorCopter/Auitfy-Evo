@@ -10,11 +10,12 @@ import {
   Keyboard,
   MessageSquarePlus,
   Save,
+  UserCheck,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
-import type { Answer, Patient, Scale, ScaleQuestion } from "@/lib/types";
+import type { Answer, OperatorSummary, Patient, Scale, ScaleQuestion } from "@/lib/types";
 import { AUTIFY_SPRING } from "@/lib/motion/presets";
 import {
   DemographicsForm,
@@ -37,6 +38,7 @@ interface StandardWizardViewProps {
   patient: Patient;
   scaleId: string;
   defaultOperator?: string;
+  loggedOperator?: string;
   onCancel: () => void;
   onCompleted: () => void;
 }
@@ -45,10 +47,12 @@ export function StandardWizardView({
   patient,
   scaleId,
   defaultOperator = "",
+  loggedOperator = "",
   onCancel,
   onCompleted,
 }: StandardWizardViewProps) {
   const [scale, setScale] = useState<Scale | null>(null);
+  const [operators, setOperators] = useState<OperatorSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -57,7 +61,9 @@ export function StandardWizardView({
     "preliminary"
   );
   const [compileDate, setCompileDate] = useState(todayInRome);
-  const [operatorName, setOperatorName] = useState(defaultOperator);
+  const [operatorName, setOperatorName] = useState(
+    patient.operatore_referente || defaultOperator || loggedOperator
+  );
   const [intervieweeName, setIntervieweeName] = useState("");
   const [demographics, setDemographics] = useState<DemographicsData>({});
 
@@ -99,6 +105,9 @@ export function StandardWizardView({
       }
     };
     load();
+    autifyApi.getOperators().then((list) => {
+      if (active) setOperators(list);
+    }).catch(() => {});
     return () => {
       active = false;
     };
@@ -321,14 +330,29 @@ export function StandardWizardView({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="wiz-op">Educatore / Operatore</Label>
-              <Input
+              <Label htmlFor="wiz-op">Educatore / Operatore Responsabile</Label>
+              <select
                 id="wiz-op"
                 value={operatorName}
                 onChange={(e) => setOperatorName(e.target.value)}
-                placeholder="Nome compilatore"
-                className="rounded-xl"
-              />
+                className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm font-medium"
+              >
+                {operatorName &&
+                  !operators.some((op) => op.username === operatorName) && (
+                    <option value={operatorName}>{operatorName}</option>
+                  )}
+                {operators.map((op) => {
+                  const tags: string[] = [];
+                  if (patient.operatore_referente === op.username) tags.push("Referente");
+                  if (loggedOperator === op.username) tags.push("Tu");
+                  return (
+                    <option key={op.username} value={op.username}>
+                      {op.username}
+                      {tags.length ? ` (${tags.join(" · ")})` : ""}
+                    </option>
+                  );
+                })}
+              </select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="wiz-int">Intervistato / Informatore</Label>
@@ -341,6 +365,20 @@ export function StandardWizardView({
               />
             </div>
           </div>
+
+          {loggedOperator &&
+            operatorName.trim() &&
+            operatorName.trim().toLowerCase() !== loggedOperator.trim().toLowerCase() && (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-200">
+                <UserCheck className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <p className="leading-relaxed">
+                  <strong>Compilazione per conto di {operatorName}:</strong> nei documenti
+                  PDF finali figurerà <strong>{operatorName}</strong> come operatore
+                  responsabile, mentre il Registro Eventi traccerà che l&apos;operazione è
+                  stata eseguita da <strong>{loggedOperator}</strong>.
+                </p>
+              </div>
+            )}
 
           <div className="flex justify-end">
             <Button

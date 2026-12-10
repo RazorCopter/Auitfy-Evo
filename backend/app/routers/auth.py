@@ -136,6 +136,13 @@ async def change_own_password(request: Request, payload: ChangePasswordRequest,
     return {"message": "Password aggiornata. Effettua nuovamente il login.", "reauthenticate": True}
 
 
+@admin_router.get("/operators", tags=["Admin - Users"])
+async def get_operators(auth: dict = Depends(verify_auth)):
+    """Restituisce l'elenco leggero degli operatori registrati (accessibile a tutti gli operatori autenticati)."""
+    cursor = users_collection.find({}, {"username": 1, "role": 1, "_id": 0}).sort("username", 1)
+    return await cursor.to_list(length=200)
+
+
 @admin_router.get("/users", tags=["Admin - Users"])
 async def get_users(auth: dict = Depends(verify_auth)):
     """Restituisce la lista di tutti gli operatori (solo admin)."""

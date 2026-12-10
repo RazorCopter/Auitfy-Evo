@@ -188,6 +188,7 @@ async def get_aggregated_evaluation(patient_id: str, scale_id: str):
                     else eval_doc["data_compilazione"]
                 ),
                 nome_operatore=eval_doc["nome_operatore"],
+                operatore_compilatore=eval_doc.get("operatore_compilatore"),
                 nome_intervistato=eval_doc.get("nome_intervistato"),
                 demographics=eval_doc.get("demographics"),
                 snapshot_scala=scale_doc,
@@ -226,7 +227,13 @@ async def update_evaluation(evaluation_id: str, payload: EvaluationUpdateRequest
             _build_evaluation_selector(existing), {"$set": update_data}, session=session)
         if not result.matched_count:
             raise HTTPException(409, "Valutazione eliminata durante la modifica")
-        await record("MODIFICA_VALUTAZIONE", auth["username"], "Risposte e metadati aggiornati", evaluation_id,
+        op_auth = auth["username"]
+        op_resp = (existing.get("nome_operatore") or op_auth).strip()
+        if op_resp.lower() != op_auth.lower():
+            audit_detail = f"Risposte e metadati aggiornati — Modificata da '{op_auth}' per conto di '{op_resp}' (operatore responsabile)"
+        else:
+            audit_detail = "Risposte e metadati aggiornati"
+        await record("MODIFICA_VALUTAZIONE", op_auth, audit_detail, evaluation_id,
                      session=session, target_version=scale_doc.get("snapshot_hash"))
     await atomic(persist_update)
     _invalidate_dashboard_cache()
@@ -243,6 +250,7 @@ async def update_evaluation(evaluation_id: str, payload: EvaluationUpdateRequest
         anno=existing["anno"],
         data_compilazione=existing["data_compilazione"],
         nome_operatore=existing["nome_operatore"],
+        operatore_compilatore=existing.get("operatore_compilatore"),
         nome_intervistato=existing.get("nome_intervistato"),
         demographics=existing.get("demographics"),
         snapshot_scala=scale_doc,
@@ -301,11 +309,23 @@ async def create_evaluation(request: Request, evaluation: Evaluation, auth_conte
     eval_dict = evaluation.model_dump()
     if not eval_dict.get("data_compilazione"):
         eval_dict["data_compilazione"] = datetime.now(timezone.utc)
-    # Imposta l'operatore autenticato dal token JWT
+    # Imposta l'operatore autenticato dal token JWT e l'eventuale operatore responsabile (delega/impersonificazione)
     operatore_autenticato = auth_context.get("username") or "Operatore Sconosciuto"
-    eval_dict["nome_operatore"] = operatore_autenticato
+    requested_operator = (eval_dict.get("nome_operatore") or "").strip()
+    referent_operator = (patient_doc.get("operatore_referente") or "").strip()
+    operatore_responsabile = requested_operator or referent_operator or operatore_autenticato
+    eval_dict["nome_operatore"] = operatore_responsabile
+    eval_dict["operatore_compilatore"] = operatore_autenticato
     submitted_answers = list(eval_dict["risposte"])
-    
+
+    if operatore_responsabile.lower() != operatore_autenticato.lower():
+        audit_detail = (
+            f"Valutazione completa acquisita con snapshot — Compilata da '{operatore_autenticato}' "
+            f"per conto di '{operatore_responsabile}' (operatore responsabile)"
+        )
+    else:
+        audit_detail = "Valutazione completa acquisita con snapshot"
+
     async def persist(session):
         await touch_patient(id_paziente, session, active=True, expected_id=patient_doc["_id"])
         current_scale = await database.scales.find_one({"id": id_scala}, session=session)
@@ -315,7 +335,7 @@ async def create_evaluation(request: Request, evaluation: Evaluation, auth_conte
         eval_dict["snapshot_scala"] = scale_snapshot(current_scale)
         eval_dict["risposte"] = require_answers(submitted_answers, current_scale)
         result = await database.evaluations.insert_one(dict(eval_dict), session=session)
-        await record("COMPILAZIONE_SCALA", operatore_autenticato, "Valutazione completa acquisita con snapshot", eval_dict["id_valutazione"],
+        await record("COMPILAZIONE_SCALA", operatore_autenticato, audit_detail, eval_dict["id_valutazione"],
                      session=session, target_version=eval_dict["snapshot_scala"].get("snapshot_hash"))
         return result
     try:

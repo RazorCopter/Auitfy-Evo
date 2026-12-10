@@ -56,6 +56,7 @@ def _build_patient_search_condition(search: str) -> dict:
             "$or": [
                 {"nome": {"$regex": re.escape(term), "$options": "i"}},
                 {"cognome": {"$regex": re.escape(term), "$options": "i"}},
+                {"operatore_referente": {"$regex": re.escape(term), "$options": "i"}},
             ]
         }
         for term in terms
@@ -124,7 +125,8 @@ async def create_patient(patient: Patient, auth_context: dict = Depends(verify_a
             raise HTTPException(status_code=400, detail="Utente con questo ID già esistente")
     async def persist(session):
         await database.patients.insert_one(patient_dict, session=session)
-        await record("CREAZIONE_UTENTE", auth_context["username"], "Creata anagrafica", patient.id, session=session)
+        ref_info = f" (operatore referente: {patient.operatore_referente})" if patient.operatore_referente else ""
+        await record("CREAZIONE_UTENTE", auth_context["username"], f"Creata anagrafica{ref_info}", patient.id, session=session)
     await atomic(persist)
     _invalidate_dashboard_cache()
 
@@ -139,7 +141,8 @@ async def update_patient(id: str, patient: Patient, auth_context: dict = Depends
         result = await database.patients.update_one({"id": id}, {"$set": patient_dict, "$inc": {"write_revision": 1}}, session=session)
         if result.matched_count == 0:
             raise HTTPException(404, "Utente non trovato")
-        await record("MODIFICA_UTENTE", auth_context["username"], "Aggiornata anagrafica", id, session=session)
+        ref_info = f" (operatore referente: {patient.operatore_referente})" if patient.operatore_referente else ""
+        await record("MODIFICA_UTENTE", auth_context["username"], f"Aggiornata anagrafica{ref_info}", id, session=session)
     await atomic(persist)
     _invalidate_dashboard_cache()
 

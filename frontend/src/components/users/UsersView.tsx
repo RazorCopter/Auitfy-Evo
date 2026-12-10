@@ -19,11 +19,13 @@ import {
   AlertCircle,
   Camera,
   Trash2,
+  UserCheck,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
 import type {
+  OperatorSummary,
   Patient,
   PatientStatusFilter,
   PatientUpsertRequest,
@@ -120,6 +122,7 @@ export function UsersView({
   const [loading, setLoading] = useState(true);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [scales, setScales] = useState<Scale[]>([]);
+  const [operators, setOperators] = useState<OperatorSummary[]>([]);
 
   // Dialog create/edit
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -133,6 +136,7 @@ export function UsersView({
     altezza: null,
     peso: null,
     note: "",
+    operatore_referente: "",
     attivo: true,
   });
 
@@ -186,6 +190,7 @@ export function UsersView({
 
   useEffect(() => {
     autifyApi.getScales().then(setScales).catch(() => {});
+    autifyApi.getOperators().then(setOperators).catch(() => {});
   }, []);
 
   const openCreateDialog = () => {
@@ -199,6 +204,7 @@ export function UsersView({
       peso: null,
       note: "",
       foto_url: null,
+      operatore_referente: "",
       attivo: true,
     });
     setDialogOpen(true);
@@ -216,6 +222,7 @@ export function UsersView({
       peso: p.peso ?? null,
       note: p.note ?? "",
       foto_url: p.foto_url ?? null,
+      operatore_referente: p.operatore_referente ?? "",
       attivo: p.attivo,
     });
     setDialogOpen(true);
@@ -234,6 +241,7 @@ export function UsersView({
         sesso: form.sesso?.trim() || null,
         note: form.note?.trim() || null,
         foto_url: form.foto_url ?? null,
+        operatore_referente: form.operatore_referente?.trim() || null,
       };
       if (editingPatient) {
         await autifyApi.updatePatient(editingPatient.id, payload);
@@ -500,27 +508,33 @@ export function UsersView({
                 className="autify-surface-card autify-surface-card-hover relative overflow-hidden p-5 flex flex-col justify-between gap-4"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3.5 min-w-0">
                     {p.foto_url ? (
                       <img
                         src={p.foto_url}
                         alt={`${p.cognome} ${p.nome}`}
-                        className="h-11 w-11 shrink-0 rounded-2xl object-cover border border-white shadow-sm"
+                        className="h-16 w-16 shrink-0 rounded-2xl object-cover border border-white/80 dark:border-white/15 shadow-md"
                       />
                     ) : (
                       <div
-                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${avatarGradient} text-xs font-extrabold text-white shadow-sm`}
+                        className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${avatarGradient} text-base font-extrabold text-white shadow-md`}
                       >
                         {initials}
                       </div>
                     )}
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-1">
                       <h3 className="text-base font-extrabold text-foreground truncate">
                         {p.cognome} {p.nome}
                       </h3>
                       <p className="text-xs text-muted-foreground truncate">
                         {p.data_nascita ? `Nato il ${p.data_nascita}` : `ID: ${p.id}`}
                       </p>
+                      {p.operatore_referente && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200/90 dark:border-indigo-500/35 bg-indigo-50/90 dark:bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                          <UserCheck className="h-3 w-3 shrink-0" />
+                          Referente: {p.operatore_referente}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <Badge
@@ -613,6 +627,7 @@ export function UsersView({
             <thead className="border-b border-border bg-secondary/40 text-xs font-bold uppercase text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Utente</th>
+                <th className="px-4 py-3">Operatore Referente</th>
                 <th className="px-4 py-3">Nascita</th>
                 <th className="px-4 py-3">Stato</th>
                 <th className="px-4 py-3 text-right">Azioni</th>
@@ -627,13 +642,13 @@ export function UsersView({
                         <img
                           src={p.foto_url}
                           alt={`${p.cognome} ${p.nome}`}
-                          className="h-9 w-9 shrink-0 rounded-xl object-cover border border-white shadow-xs"
+                          className="h-14 w-14 shrink-0 rounded-2xl object-cover border border-white/80 dark:border-white/15 shadow-sm"
                         />
                       ) : (
                         <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${
+                          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${
                             AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length]
-                          } text-[11px] font-extrabold text-white`}
+                          } text-sm font-extrabold text-white shadow-sm`}
                         >
                           {`${(p.cognome?.[0] ?? "").toUpperCase()}${(p.nome?.[0] ?? "").toUpperCase()}` || "UT"}
                         </div>
@@ -645,6 +660,16 @@ export function UsersView({
                         </span>
                       </div>
                     </div>
+                  </td>
+                  <td className="px-4 py-3 text-xs">
+                    {p.operatore_referente ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200/90 dark:border-indigo-500/35 bg-indigo-50/90 dark:bg-indigo-500/15 px-2.5 py-0.5 font-bold text-indigo-700 dark:text-indigo-300">
+                        <UserCheck className="h-3 w-3" />
+                        {p.operatore_referente}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
                     {p.data_nascita ?? "—"}
@@ -818,6 +843,38 @@ export function UsersView({
                   <option value="F">Femmina</option>
                 </select>
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="user-operatore-referente" className="flex items-center gap-1.5">
+                <UserCheck className="h-3.5 w-3.5 text-primary" />
+                Operatore Referente
+              </Label>
+              <select
+                id="user-operatore-referente"
+                value={form.operatore_referente ?? ""}
+                onChange={(e) =>
+                  setForm({ ...form, operatore_referente: e.target.value })
+                }
+                className="h-9 w-full rounded-md border border-input bg-card px-3 text-sm"
+              >
+                <option value="">Nessun operatore assegnato</option>
+                {form.operatore_referente &&
+                  !operators.some((op) => op.username === form.operatore_referente) && (
+                    <option value={form.operatore_referente}>
+                      {form.operatore_referente}
+                    </option>
+                  )}
+                {operators.map((op) => (
+                  <option key={op.username} value={op.username}>
+                    {op.username} ({op.role})
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-muted-foreground">
+                L&apos;operatore referente viene preselezionato automaticamente durante
+                la redazione delle scale di valutazione.
+              </p>
             </div>
 
             <div className="space-y-1.5">

@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.11.0] - 2026-12-10 (Autify-Evo — Operatore Referente in Anagrafica, Delega Auditata in Compilazione & Avatar Utenza +50%)
+
+### Added & Enhanced
+- **Operatore Referente in Anagrafica Utente (`Patient.operatore_referente`):**
+  - Nuovo endpoint leggero `GET /api/admin/operators` (accessibile a tutti gli operatori autenticati) per popolare i selettori operatore;
+  - Aggiunta selezione **`Operatore Referente`** nel dialog di creazione/modifica utente in `UsersView.tsx` e ricerca testuale estesa anche per referente;
+  - Badge **`Referente: <operatore>`** visibile direttamente sulle card e nella tabella della sezione **Utenza**.
+- **Avatar Utente +50% in Utenza:** ingrandita l'immagine profilo / avatar iniziale del ~50% nelle card (`h-16 w-16`) e nella vista tabella (`h-14 w-14`) di `UsersView.tsx`.
+- **Preselezione Referente & Compilazione per Conto Terzi con Tracciatura Audit:**
+  - In `CompileView.tsx`, `StandardWizardView.tsx` e `SisWizardView.tsx` l'operatore referente dell'utente viene preselezionato automaticamente come **Educatore / Operatore Responsabile**, con possibilità di selezionare un altro operatore registrato (es. in caso di ferie/sostituzione);
+  - Nei documenti **PDF** finali figura sempre l'operatore responsabile selezionato (`nome_operatore`), mentre il backend (`POST /api/client/evaluations` e `PUT /api/admin/evaluations/{id}`) salva `operatore_compilatore` e registra nel **Registro Eventi di Sistema** che l'operatore loggato ha operato per conto dell'operatore responsabile.
+
 ## [5.10.1] - 2026-12-10 (Autify-Evo — Registro Personale per Non-Admin)
 
 ### Changed

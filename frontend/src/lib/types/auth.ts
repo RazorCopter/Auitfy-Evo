@@ -28,6 +28,11 @@ export interface ChangePasswordRequest {
   confirm_password: string;
 }
 
+export interface OperatorSummary {
+  username: string;
+  role: UserRole;
+}
+
 export interface UserResponse {
   username: string;
   role: UserRole;

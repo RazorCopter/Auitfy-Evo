@@ -19,6 +19,7 @@ export interface Evaluation {
   id_scala: string;
   data_compilazione: string;
   nome_operatore?: string;
+  operatore_compilatore?: string | null;
   nome_intervistato?: string | null;
   demographics?: Record<string, unknown> | null;
   snapshot_scala?: Record<string, unknown> | null;
@@ -40,6 +41,7 @@ export interface AggregatedEvaluation {
   anno: number;
   data_compilazione: string;
   nome_operatore: string;
+  operatore_compilatore?: string | null;
   nome_intervistato?: string | null;
   demographics?: Record<string, unknown> | null;
   domini: DomainScore[];
