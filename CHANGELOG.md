@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.14.1] - 2026-12-10 (Autify-Evo — Animazione Bradipo Particellare in Nuova Valutazione)
+
+### Changed
+- **Scheda Nuova Valutazione (`CompileView.tsx`):** sostituita la scritta particellare con la sequenza **`bradipo-particelle.webp` → `bradipo-statico.webp`** (in `frontend/public/images/`), mantenendo l'animazione sferica `AutifyParticleLoader` (`mode="orb"`) per l'elaborazione IA.
+
 ## [5.14.0] - 2026-12-10 (Autify-Evo — Animazione Particellare Autify per IA & Nuova Valutazione)
 
 ### Added & Enhanced

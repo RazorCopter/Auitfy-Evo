@@ -7,7 +7,6 @@ import { autifyApi, ApiError } from "@/lib/api";
 import type { Patient, Scale } from "@/lib/types";
 import { StandardWizardView } from "@/components/evaluations/StandardWizardView";
 import { SisWizardView } from "@/components/evaluations/SisWizardView";
-import { AutifyParticleLoader } from "@/components/shared/AutifyParticleLoader";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -49,6 +48,12 @@ export function CompileView({
   const [activeWizard, setActiveWizard] = useState<"none" | "standard" | "sis">(
     "none"
   );
+  const [slothSettled, setSlothSettled] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlothSettled(true), 2400);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -136,11 +141,22 @@ export function CompileView({
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
       <div className="autify-surface-card p-6 sm:p-10 space-y-6 text-center">
-        <AutifyParticleLoader
-          mode="text"
-          height={150}
-          ariaLabel="Animazione particellare Autify"
-        />
+        <div className="relative mx-auto h-32 w-32 flex items-center justify-center">
+          <img
+            src="/images/bradipo-particelle.webp"
+            alt="Autify Mascotte"
+            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${
+              slothSettled ? "opacity-0" : "opacity-100"
+            }`}
+          />
+          <img
+            src="/images/bradipo-statico.webp"
+            alt="Autify Mascotte"
+            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${
+              slothSettled ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        </div>
 
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
