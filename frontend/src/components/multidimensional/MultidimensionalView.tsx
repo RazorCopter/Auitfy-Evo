@@ -6,6 +6,7 @@ import {
   BookOpenCheck,
   Download,
   ExternalLink,
+  FilePlus2,
   GitCompare,
   Layers,
   Paperclip,
@@ -52,6 +53,7 @@ interface MultidimensionalViewProps {
   patient: Patient;
   isAdmin: boolean;
   onBack: () => void;
+  onStartEvaluation?: (scaleId?: string) => void;
 }
 
 const LOADING_MESSAGES = [
@@ -152,6 +154,7 @@ export function MultidimensionalView({
   patient,
   isAdmin,
   onBack,
+  onStartEvaluation,
 }: MultidimensionalViewProps) {
   const [loading, setLoading] = useState(true);
   const [scales, setScales] = useState<Scale[]>([]);
@@ -679,15 +682,29 @@ export function MultidimensionalView({
             </div>
           )}
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setSelectedDetailScale(sc)}
-          className="w-full gap-1.5 rounded-xl bg-white text-xs font-bold hover:bg-primary/5 hover:text-primary"
-        >
-          <ExternalLink className="h-3.5 w-3.5" />
-          Apri Dettaglio &amp; Grafici
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setSelectedDetailScale(sc)}
+            className="flex-1 gap-1.5 rounded-xl bg-white dark:bg-card text-xs font-bold hover:bg-primary/5 hover:text-primary"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Apri Dettaglio
+          </Button>
+          {onStartEvaluation && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onStartEvaluation(sc.id)}
+              title={`Avvia nuova compilazione ${sc.nome} per ${patient.cognome} ${patient.nome}`}
+              className="gap-1 rounded-xl bg-white dark:bg-card text-xs font-bold text-primary border-primary/30 hover:bg-primary hover:text-white"
+            >
+              <FilePlus2 className="h-3.5 w-3.5" />
+              Compila
+            </Button>
+          )}
+        </div>
       </div>
     );
   };
@@ -727,17 +744,29 @@ export function MultidimensionalView({
             </p>
           </div>
         </div>
-        {viewSelection !== "compare_qdv" && (
-          <Button
-            variant={compareMode ? "default" : "outline"}
-            size="sm"
-            onClick={() => setCompareMode((v) => !v)}
-            className="gap-1.5 rounded-xl bg-white/80 font-bold"
-          >
-            <GitCompare className="h-4 w-4" />
-            {compareMode ? "Confronto Storico Attivo" : "Confronta Storico"}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {onStartEvaluation && (
+            <Button
+              size="sm"
+              onClick={() => onStartEvaluation()}
+              className="ms-btn-shine gap-1.5 rounded-xl font-bold"
+            >
+              <FilePlus2 className="h-4 w-4" />
+              Nuova Valutazione
+            </Button>
+          )}
+          {viewSelection !== "compare_qdv" && (
+            <Button
+              variant={compareMode ? "default" : "outline"}
+              size="sm"
+              onClick={() => setCompareMode((v) => !v)}
+              className="gap-1.5 rounded-xl bg-white/80 dark:bg-card font-bold"
+            >
+              <GitCompare className="h-4 w-4" />
+              {compareMode ? "Confronto Storico Attivo" : "Confronta Storico"}
+            </Button>
+          )}
+        </div>
       </div>
 
       {loading ? (

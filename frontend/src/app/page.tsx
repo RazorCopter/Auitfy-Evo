@@ -214,8 +214,7 @@ export default function HomePage() {
         setActiveTab(tab);
       }}
       onQuickCompile={() => {
-        setSelectedPatient(null);
-        setCompileInitialPatient(null);
+        setCompileInitialPatient(selectedPatient);
         setCompileInitialScaleId(null);
         setActiveTab("compile");
       }}
@@ -273,6 +272,11 @@ export default function HomePage() {
                 patient={selectedPatient}
                 isAdmin={isAdmin}
                 onBack={() => setSelectedPatient(null)}
+                onStartEvaluation={(scaleId) => {
+                  setCompileInitialPatient(selectedPatient);
+                  setCompileInitialScaleId(scaleId ?? null);
+                  setActiveTab("compile");
+                }}
               />
             ) : (
               <UsersView

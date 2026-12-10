@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.13.2] - 2026-12-10 (Autify-Evo — Avvio Rapido Valutazione dal Profilo Utente)
+
+### Added & Enhanced
+- **Avvio rapido valutazione dal Profilo Multidimensionale (`MultidimensionalView.tsx` & `page.tsx`):**
+  - Il pulsante **`Nuova Valutazione`** nella topbar ora mantiene preselezionato l'utente attualmente aperto;
+  - Aggiunto il pulsante **`Nuova Valutazione`** direttamente nell'intestazione del Profilo Multidimensionale;
+  - Aggiunto il pulsante rapido **`Compila`** su ogni card scala del profilo per avviare subito la compilazione di quella specifica scala con utente e operatore referente già preselezionati.
+
 ## [5.13.1] - 2026-12-10 (Autify-Evo — Fix Salvataggio SIS Sezione 3C `C1..C13` → `BC1..BC13`)
 
 ### Fixed
