@@ -51,7 +51,7 @@ export function CompileView({
   const [slothSettled, setSlothSettled] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSlothSettled(true), 1200);
+    const timer = window.setTimeout(() => setSlothSettled(true), 2400);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -145,17 +145,15 @@ export function CompileView({
           <img
             src="/images/bradipo-particelle.webp"
             alt="Autify Mascotte"
-            className={`absolute inset-0 h-full w-full object-contain transition-all duration-1000 ease-out ${
-              slothSettled
-                ? "opacity-0 scale-75 rotate-12"
-                : "opacity-100 scale-105 rotate-0 animate-pulse"
+            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${
+              slothSettled ? "opacity-0" : "opacity-100"
             }`}
           />
           <img
             src="/images/bradipo-statico.webp"
             alt="Autify Mascotte"
-            className={`absolute inset-0 h-full w-full object-contain transition-all duration-700 ease-out ${
-              slothSettled ? "opacity-100 scale-100" : "opacity-0 scale-90"
+            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${
+              slothSettled ? "opacity-100" : "opacity-0"
             }`}
           />
         </div>
