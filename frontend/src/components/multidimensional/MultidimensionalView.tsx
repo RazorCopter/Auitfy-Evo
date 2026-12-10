@@ -14,6 +14,8 @@ import {
   Save,
   Sparkles,
   Info,
+  UserCheck,
+  ClipboardList,
 } from "lucide-react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
@@ -48,6 +50,19 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+function getShortScaleLabel(sc: Scale): string {
+  const n = sc.nome.toLowerCase();
+  const id = sc.id.toLowerCase();
+  if (n.includes("pos") || id.includes("pos")) return "POS";
+  if (n.includes("martin") || id.includes("martin")) return "San Martín";
+  if (n.includes("sis") || id.includes("sis") || n.includes("supports intensity")) return "SIS";
+  if (n.includes("autonomie") || n.includes("ogva") || id.includes("ogva")) return "OGVA";
+  if (n.includes("sabs") || id.includes("sabs")) return "SABS";
+  if (n.includes("funzioni di base") || n.includes("oso") || id.includes("oso")) return "OSO";
+  return sc.nome;
+}
 
 interface MultidimensionalViewProps {
   patient: Patient;
@@ -681,6 +696,19 @@ export function MultidimensionalView({
       (patient.nome?.[0] ?? "").toUpperCase()
     }` || "UT";
 
+  const totalCompilations = Object.values(histories).reduce(
+    (acc, list) => acc + (list?.length ?? 0),
+    0
+  );
+
+  let latestCompilationDate: string | null = null;
+  for (const list of Object.values(histories)) {
+    const d = list?.[0]?.data_compilazione?.slice(0, 10) ?? "";
+    if (d && (!latestCompilationDate || d > latestCompilationDate)) {
+      latestCompilationDate = d;
+    }
+  }
+
   const renderScaleCard = (sc: Scale) => {
     const hist = histories[sc.id] ?? [];
     const latest = hist[0];
@@ -777,15 +805,15 @@ export function MultidimensionalView({
   };
 
   return (
-    <div className="mx-auto max-w-[1640px] space-y-6 px-4 py-4 sm:px-6 lg:px-8">
-      {/* Header con Foto Utente */}
+    <div className="mx-auto max-w-[1640px] space-y-5 px-4 py-4 sm:px-6 lg:px-8">
+      {/* Header Compatto con Foto Utente & Metriche Sintetiche */}
       <div className="autify-surface-card flex flex-wrap items-center justify-between gap-4 p-5">
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-3.5 min-w-0">
           <Button
             variant="ghost"
             size="sm"
             onClick={onBack}
-            className="gap-1.5 rounded-xl"
+            className="gap-1.5 rounded-xl shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
             Utenza
@@ -794,24 +822,41 @@ export function MultidimensionalView({
             <img
               src={patient.foto_url}
               alt={`${patient.cognome} ${patient.nome}`}
-              className="h-12 w-12 shrink-0 rounded-2xl object-cover border border-white shadow-sm"
+              className="h-14 w-14 shrink-0 rounded-2xl object-cover border border-white/80 dark:border-white/15 shadow-sm"
             />
           ) : (
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-extrabold text-white shadow-sm">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-base font-extrabold text-white shadow-sm">
               {initials}
             </div>
           )}
-          <div>
-            <h1 className="text-xl font-extrabold text-foreground">
-              Profilo Multidimensionale — {patient.cognome} {patient.nome}
+          <div className="min-w-0 space-y-1">
+            <h1 className="text-xl font-extrabold text-foreground truncate">
+              {patient.cognome} {patient.nome}
             </h1>
-            <p className="text-xs text-muted-foreground">
-              ID: {patient.id}
-              {patient.data_nascita ? ` · Nato il ${patient.data_nascita}` : ""}
-            </p>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>ID: {patient.id}</span>
+              {patient.data_nascita && <span>· Nato il {patient.data_nascita}</span>}
+              {patient.operatore_referente && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200/90 dark:border-indigo-500/35 bg-indigo-50/90 dark:bg-indigo-500/15 px-2 py-0.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                  <UserCheck className="h-3 w-3" />
+                  Referente: {patient.operatore_referente}
+                </span>
+              )}
+            </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="hidden sm:flex items-center gap-2 text-xs">
+            <span className="rounded-xl border border-border/80 bg-secondary/50 px-3 py-1.5 font-bold text-foreground">
+              {scales.length} scale · {totalCompilations} compilazioni
+            </span>
+            {latestCompilationDate && (
+              <span className="rounded-xl border border-border/80 bg-secondary/50 px-3 py-1.5 font-semibold text-muted-foreground">
+                Ultima: <strong className="text-foreground">{latestCompilationDate}</strong>
+              </span>
+            )}
+          </div>
           {onStartEvaluation && (
             <Button
               size="sm"
@@ -822,47 +867,6 @@ export function MultidimensionalView({
               Nuova Valutazione
             </Button>
           )}
-          {viewSelection !== "compare_qdv" && (() => {
-            const canCompareHistory =
-              Boolean(selectedScale) &&
-              (histories[selectedScale!.id]?.length ?? 0) > 1;
-            return (
-              <Button
-                variant={compareMode && canCompareHistory ? "default" : "outline"}
-                size="sm"
-                disabled={!canCompareHistory}
-                title={
-                  canCompareHistory
-                    ? "Confronta l'ultima valutazione con le precedenti"
-                    : "Servono almeno 2 compilazioni della stessa scala per confrontare lo storico"
-                }
-                onClick={() => {
-                  setCompareMode((prev) => {
-                    const next = !prev;
-                    if (next && selectedScale) {
-                      const hist = histories[selectedScale.id] ?? [];
-                      setSelectedCompareIds(
-                        hist.length > 1 ? [hist[1].id_valutazione] : []
-                      );
-                    } else {
-                      setSelectedCompareIds([]);
-                    }
-                    return next;
-                  });
-                }}
-                className={
-                  compareMode && canCompareHistory
-                    ? "gap-1.5 rounded-xl font-bold shadow-xs"
-                    : "gap-1.5 rounded-xl bg-white/80 dark:bg-card font-bold"
-                }
-              >
-                <GitCompare className="h-4 w-4" />
-                {compareMode && canCompareHistory
-                  ? "Confronto Storico Attivo"
-                  : "Confronta Storico"}
-              </Button>
-            );
-          })()}
         </div>
       </div>
 
@@ -871,14 +875,29 @@ export function MultidimensionalView({
           Caricamento profilo multidimensionale...
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          {/* Colonna Sinistra: Confronto Multi-Scala & Scale Raggruppate */}
-          <div className="space-y-6 xl:col-span-7">
-            {scales.length > 0 && (
+        <Tabs defaultValue="profilo" className="space-y-5">
+          <TabsList className="flex flex-wrap h-auto gap-1.5 rounded-2xl border border-border bg-card/85 backdrop-blur-xl p-1.5 shadow-xs">
+            <TabsTrigger value="profilo" className="gap-1.5 rounded-xl px-4 py-2 text-xs font-bold">
+              <Layers className="h-3.5 w-3.5" />
+              Profilo &amp; Confronto
+            </TabsTrigger>
+            <TabsTrigger value="scale" className="gap-1.5 rounded-xl px-4 py-2 text-xs font-bold">
+              <ClipboardList className="h-3.5 w-3.5" />
+              Scale Compilate ({scales.length})
+            </TabsTrigger>
+            <TabsTrigger value="ai" className="gap-1.5 rounded-xl px-4 py-2 text-xs font-bold">
+              <Sparkles className="h-3.5 w-3.5" />
+              Relazioni IA ({savedAiReports.length})
+            </TabsTrigger>
+          </TabsList>
+
+          {/* TAB 1: PROFILO DOMINI & CONFRONTO STORICO / MULTI-SCALA */}
+          <TabsContent value="profilo">
+            {scales.length > 0 ? (
               <div className="autify-surface-card p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400">
                       <Layers className="h-4 w-4" />
                     </div>
                     <div>
@@ -890,13 +909,55 @@ export function MultidimensionalView({
                       <p className="text-xs text-muted-foreground">
                         {viewSelection === "compare_qdv" && crossComparison
                           ? "Confronto diretto normalizzato (0–100%) tra scale sugli stessi domini QdV"
-                          : "Seleziona un'altra scala o confronta gli stessi domini tra POS e San Martín"}
+                          : "Seleziona una scala o attiva il confronto storico delle valutazioni"}
                       </p>
                     </div>
                   </div>
+
+                  {viewSelection !== "compare_qdv" && (() => {
+                    const canCompareHistory =
+                      Boolean(selectedScale) &&
+                      (histories[selectedScale!.id]?.length ?? 0) > 1;
+                    return (
+                      <Button
+                        variant={compareMode && canCompareHistory ? "default" : "outline"}
+                        size="sm"
+                        disabled={!canCompareHistory}
+                        title={
+                          canCompareHistory
+                            ? "Confronta l'ultima valutazione con le precedenti"
+                            : "Servono almeno 2 compilazioni della stessa scala per confrontare lo storico"
+                        }
+                        onClick={() => {
+                          setCompareMode((prev) => {
+                            const next = !prev;
+                            if (next && selectedScale) {
+                              const hist = histories[selectedScale.id] ?? [];
+                              setSelectedCompareIds(
+                                hist.length > 1 ? [hist[1].id_valutazione] : []
+                              );
+                            } else {
+                              setSelectedCompareIds([]);
+                            }
+                            return next;
+                          });
+                        }}
+                        className={
+                          compareMode && canCompareHistory
+                            ? "gap-1.5 rounded-xl font-bold shadow-xs"
+                            : "gap-1.5 rounded-xl bg-white/80 dark:bg-card font-bold"
+                        }
+                      >
+                        <GitCompare className="h-4 w-4" />
+                        {compareMode && canCompareHistory
+                          ? "Confronto Storico Attivo"
+                          : "Confronta Storico"}
+                      </Button>
+                    );
+                  })()}
                 </div>
 
-                {/* Selettore Modalità Confronto / Scala */}
+                {/* Selettore Modalità Confronto / Scala compatto */}
                 <div className="flex flex-wrap gap-1.5">
                   {canComparePosAndSm && (
                     <button
@@ -905,7 +966,7 @@ export function MultidimensionalView({
                       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${
                         viewSelection === "compare_qdv"
                           ? "border-primary bg-primary text-white shadow-xs"
-                          : "border-border bg-white/80 text-foreground hover:bg-white"
+                          : "border-border bg-white/80 dark:bg-card text-foreground hover:bg-white dark:hover:bg-secondary"
                       }`}
                     >
                       <GitCompare className="h-3.5 w-3.5" />
@@ -918,14 +979,15 @@ export function MultidimensionalView({
                       <button
                         key={sc.id}
                         type="button"
+                        title={sc.nome}
                         onClick={() => setViewSelection(sc.id)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${
+                        className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
                           active
                             ? "border-primary bg-primary/10 text-primary ring-2 ring-primary/20"
-                            : "border-border bg-white/80 text-muted-foreground hover:bg-white hover:text-foreground"
+                            : "border-border bg-white/80 dark:bg-card text-muted-foreground hover:bg-white dark:hover:bg-secondary hover:text-foreground"
                         }`}
                       >
-                        {sc.nome}
+                        {getShortScaleLabel(sc)}
                       </button>
                     );
                   })}
@@ -1109,9 +1171,15 @@ export function MultidimensionalView({
                   </p>
                 )}
               </div>
+            ) : (
+              <div className="autify-surface-card p-8 text-center text-sm text-muted-foreground">
+                Nessuna valutazione registrata per questo utente.
+              </div>
             )}
+          </TabsContent>
 
-            {/* Scale Compilate raggruppate per Area */}
+          {/* TAB 2: SCALE COMPILATE RAGGRUPPATE PER AREA */}
+          <TabsContent value="scale">
             <div className="autify-surface-card p-6 space-y-5">
               <h2 className="text-base font-extrabold text-foreground">
                 Scale Compilate ({scales.length})
@@ -1121,24 +1189,24 @@ export function MultidimensionalView({
                   Nessuna valutazione registrata per questo utente.
                 </p>
               ) : (
-                <div className="space-y-5">
+                <div className="space-y-6">
                   {qdvScales.length > 0 && (
-                    <div className="space-y-2.5">
-                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">
+                    <div className="space-y-3">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">
                         Qualità della Vita &amp; Sostegni ({qdvScales.length})
                       </p>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
                         {qdvScales.map(renderScaleCard)}
                       </div>
                     </div>
                   )}
                   {behaviorScales.length > 0 && (
-                    <div className="space-y-2.5 pt-2 border-t border-border/70">
-                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-violet-700">
+                    <div className="space-y-3 pt-4 border-t border-border/70">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-400">
                         Comportamento Adattivo &amp; Autonomie (
                         {behaviorScales.length})
                       </p>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
                         {behaviorScales.map(renderScaleCard)}
                       </div>
                     </div>
@@ -1146,11 +1214,12 @@ export function MultidimensionalView({
                 </div>
               )}
             </div>
-          </div>
+          </TabsContent>
 
-          {/* Colonna Destra: Workspace Analisi Educativa IA & Storico Relazioni */}
-          <div className="space-y-6 xl:col-span-5">
-            <div className="autify-surface-card p-6 space-y-4">
+          {/* TAB 3: WORKSPACE ANALISI EDUCATIVA IA & STORICO RELAZIONI */}
+          <TabsContent value="ai">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+              <div className="autify-surface-card p-6 space-y-4 lg:col-span-5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-5 w-5 text-primary" />
@@ -1324,7 +1393,7 @@ export function MultidimensionalView({
             </div>
 
             {/* Storico Relazioni IA */}
-            <div className="autify-surface-card p-6 space-y-3">
+            <div className="autify-surface-card p-6 space-y-3 lg:col-span-7">
               <h2 className="text-base font-extrabold text-foreground">
                 Relazioni Educative ({savedAiReports.length})
               </h2>
@@ -1484,7 +1553,8 @@ export function MultidimensionalView({
               )}
             </div>
           </div>
-        </div>
+          </TabsContent>
+        </Tabs>
       )}
     </div>
   );

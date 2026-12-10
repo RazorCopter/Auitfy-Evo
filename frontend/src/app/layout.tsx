@@ -16,7 +16,6 @@ export const metadata: Metadata = {
   title: `Autify Evo v${APP_VERSION}`,
   description:
     "Piattaforma educativa multidimensionale per la valutazione e il supporto nell'autismo",
-  manifest: "/manifest.json",
   icons: {
     icon: "/favicon.png",
     apple: "/icons/Icon-192.png",
@@ -30,6 +29,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="it" className={plusJakarta.variable}>
+      <head>
+        <link rel="manifest" href="/manifest.json" crossOrigin="use-credentials" />
+      </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <TooltipProvider delayDuration={250}>
           <AuditDegradedListener />

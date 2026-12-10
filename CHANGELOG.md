@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.15.0] - 2026-12-10 (Autify-Evo — Restyling Profilo Multidimensionale a 3 Tab Executive)
+
+### Enhanced
+- **Profilo Multidimensionale riorganizzato a 3 Tab (`MultidimensionalView.tsx`):**
+  - **Header Profilo compatto:** foto utente ingrandita, dati anagrafici, badge `Referente`, contatore sintetico scale/compilazioni/ultima data e pulsante rapido **`Nuova Valutazione`**;
+  - **Tab 1 — `Profilo & Confronto`:** tutto lo spazio dedicato al grafico Radar e alle barre domini, selettore scale compatto su una riga (`POS`, `San Martín`, `SIS`, `OGVA`, `SABS`, `OSO`) e comando **`Confronta Storico`** integrato nell'intestazione del grafico;
+  - **Tab 2 — `Scale Compilate`:** griglia a 3 colonne suddivisa tra *Qualità della Vita & Sostegni* e *Comportamento Adattivo & Autonomie*;
+  - **Tab 3 — `Relazioni IA`:** workspace dedicato a 2 colonne con Generatore IA (sfera particellare) a sinistra e Storico Relazioni a destra.
+
 ## [5.14.3] - 2026-12-10 (Autify-Evo — Transizione Fluida Bradipo Particellare → Statico)
 
 ### Fixed
