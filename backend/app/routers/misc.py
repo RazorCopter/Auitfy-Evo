@@ -118,12 +118,12 @@ async def get_audit_logs(
     date_to: Optional[str] = Query(None),
     auth: dict = Depends(verify_auth),
 ):
-    if auth.get("role") != "admin":
-        raise HTTPException(403, "Registro audit riservato agli amministratori")
-    """Recupera gli ultimi log di attività (tracciabilità educativa)"""
+    """Recupera gli ultimi log di attività: tutto per admin, solo le proprie azioni per i non-admin."""
     retention_days = await _get_audit_retention_days()
     await _prune_expired_audit_logs(retention_days)
     query = _build_audit_query(search=search, date_from=date_from, date_to=date_to)
+    if auth.get("role") != "admin":
+        query["operatore"] = auth.get("username")
     cursor = audit_logs_collection.find(query).sort([("timestamp", -1), ("_id", -1)]).skip(offset)
     logs_raw = await cursor.to_list(length=limit)
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.10.1] - 2026-12-10 (Autify-Evo — Registro Personale per Non-Admin)
+
+### Changed
+- **Visibilità Registro Eventi per operatori non-admin (`GET /api/admin/audit-logs` & `AuditLogView.tsx`):** gli operatori con ruolo non-admin non ricevono più l'errore `403`, ma visualizzano esclusivamente i propri eventi (`operatore == username`), mentre l'amministratore continua a vedere l'intero registro di sistema (e mantiene in esclusiva Export Excel, configurazione profondità e svuotamento).
+
 ## [5.10.0] - 2026-12-10 (Autify-Evo — Badge Utenza 3 Stati, Export Excel & Retention Registro, Generatore/Reset Password Operatori)
 
 ### Added & Enhanced

@@ -96,10 +96,12 @@ export function AuditLogView({ isAdmin = false }: AuditLogViewProps) {
           </div>
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-primary">
-              Tracciabilità
+              Tracciabilità{!isAdmin ? " · Le tue azioni" : ""}
             </p>
             <h1 className="text-2xl font-extrabold text-foreground">
-              Registro Eventi di Sistema ({filtered.length})
+              {isAdmin
+                ? `Registro Eventi di Sistema (${filtered.length})`
+                : `Registro Personale (${filtered.length})`}
             </h1>
           </div>
         </div>

@@ -4,7 +4,7 @@ services:
     build:
       context: ./backend
       args:
-        - CACHE_BUST=5.10.0
+        - CACHE_BUST=5.10.1
     pull_policy: build
     environment:
       - MONGODB_URL=${MONGODB_URL:-mongodb://autify-db:27017/?replicaSet=autify-rs}
@@ -52,7 +52,7 @@ services:
     build:
       context: ./frontend
       args:
-        - CACHE_BUST=5.10.0
+        - CACHE_BUST=5.10.1
     pull_policy: build
     ports:
       - "${AUTIFY_HTTP_BIND:-0.0.0.0}:8090:80"
