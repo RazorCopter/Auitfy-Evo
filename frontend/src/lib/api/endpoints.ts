@@ -127,6 +127,7 @@ export const autifyApi = {
     search?: string;
     status?: PatientStatusFilter;
     filter?: SemanticPatientFilter | null;
+    operator?: string | null;
   }) => {
     const qs = new URLSearchParams();
     if (params?.page) qs.set("page", String(params.page));
@@ -134,6 +135,7 @@ export const autifyApi = {
     if (params?.search) qs.set("search", params.search);
     if (params?.status) qs.set("status", params.status);
     if (params?.filter) qs.set("filter", params.filter);
+    if (params?.operator) qs.set("operator", params.operator);
     const query = qs.toString();
     return apiRequest<PaginatedPatients>(
       `/api/admin/patients${query ? `?${query}` : ""}`

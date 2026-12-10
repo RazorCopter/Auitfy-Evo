@@ -74,18 +74,32 @@ async def get_patients(
     search: Optional[str] = Query(default=None, description="Ricerca su nome e cognome"),
     status: Optional[str] = Query(default="active", pattern="^(active|archived|all)$", description="Filtro stato utente"),
     filter: Optional[str] = Query(default=None, pattern="^(scaduti|in_scadenza|incompleti|mai_valutati|coperti|da_completare)$", description="Filtro semantico sullo stato delle scale"),
+    operator: Optional[str] = Query(default=None, description="Filtro per operatore referente ('__unassigned__' per utenti senza referente)"),
     validity_pos: int = Query(default=12, ge=1, deprecated=True, description="Compatibilita: ignorato; policy server. Mesi di validità POS/generica"),
     validity_sm: int = Query(default=12, ge=1, deprecated=True, description="Compatibilita: ignorato; policy server. Mesi di validità San Martín"),
     validity_sis: int = Query(default=36, ge=1, deprecated=True, description="Compatibilita: ignorato; policy server. Mesi di validità SIS"),
 ):
     from ..expiry import project, utc_date
-    query = {}
+    conditions = []
     if status == "active":
-        query["attivo"] = {"$ne": False}
+        conditions.append({"attivo": {"$ne": False}})
     elif status == "archived":
-        query["attivo"] = False
+        conditions.append({"attivo": False})
     if search and search.strip():
-        query.update(_build_patient_search_condition(search))
+        conditions.append(_build_patient_search_condition(search))
+    if operator and operator.strip():
+        op_val = operator.strip()
+        if op_val == "__unassigned__":
+            conditions.append({
+                "$or": [
+                    {"operatore_referente": None},
+                    {"operatore_referente": ""},
+                    {"operatore_referente": {"$exists": False}},
+                ]
+            })
+        else:
+            conditions.append({"operatore_referente": op_val})
+    query = {"$and": conditions} if len(conditions) > 1 else (conditions[0] if conditions else {})
     # Stable pagination after semantic filtering; no truncated candidate set.
     cursor = patients_collection.find(query).sort([("cognome", 1), ("nome", 1), ("id", 1), ("_id", 1)])
     if filter:

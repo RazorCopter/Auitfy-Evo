@@ -115,6 +115,7 @@ export function UsersView({
   const [searchInput, setSearchInput] = useState(initialSearch ?? "");
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch ?? "");
   const [statusFilter, setStatusFilter] = useState<PatientStatusFilter>("active");
+  const [operatorFilter, setOperatorFilter] = useState<string>("");
   const [semanticFilter, setSemanticFilter] =
     useState<SemanticPatientFilter | null>(initialSemanticFilter);
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
@@ -170,6 +171,7 @@ export function UsersView({
         search: debouncedSearch || undefined,
         status: statusFilter,
         filter: semanticFilter,
+        operator: operatorFilter || undefined,
       });
       setPatients(res.items);
       setTotal(res.total);
@@ -182,7 +184,7 @@ export function UsersView({
     } finally {
       setLoading(false);
     }
-  }, [page, debouncedSearch, statusFilter, semanticFilter]);
+  }, [page, debouncedSearch, statusFilter, semanticFilter, operatorFilter]);
 
   useEffect(() => {
     loadPatients();
@@ -367,6 +369,24 @@ export function UsersView({
             <option value="active">Solo Attivi</option>
             <option value="archived">Archiviati</option>
             <option value="all">Tutti</option>
+          </select>
+
+          <select
+            aria-label="Filtra per operatore referente"
+            value={operatorFilter}
+            onChange={(e) => {
+              setOperatorFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 rounded-xl border border-input bg-card px-3 text-xs font-semibold"
+          >
+            <option value="">Tutti gli operatori</option>
+            <option value="__unassigned__">Senza referente</option>
+            {operators.map((op) => (
+              <option key={op.username} value={op.username}>
+                Ref: {op.username}
+              </option>
+            ))}
           </select>
 
           <div className="flex items-center rounded-xl border border-border bg-secondary/50 p-0.5">

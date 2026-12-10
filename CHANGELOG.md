@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.12.1] - 2026-12-10 (Autify-Evo — Filtro per Operatore Referente in Gestione Utenza)
+
+### Added
+- **Filtro Operatore in Gestione Utenza (`GET /api/admin/patients?operator=...` & `UsersView.tsx`):** aggiunto selettore dedicato nella toolbar di **Gestione Utenza** per filtrare gli utenti per **Operatore Referente** (tutti gli operatori, *Senza referente*, oppure un singolo operatore registrato), combinabile con ricerca testuale, stato attivo/archiviato e filtri semantici sulle scale.
+
 ## [5.12.0] - 2026-12-10 (Autify-Evo — Rifiniture MotionSites: Login Cinematografica & Micro-Interazioni Dashboard)
 
 ### Enhanced
