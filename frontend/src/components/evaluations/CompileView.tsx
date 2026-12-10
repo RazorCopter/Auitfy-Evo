@@ -7,6 +7,7 @@ import { autifyApi, ApiError } from "@/lib/api";
 import type { Patient, Scale } from "@/lib/types";
 import { StandardWizardView } from "@/components/evaluations/StandardWizardView";
 import { SisWizardView } from "@/components/evaluations/SisWizardView";
+import { AutifyParticleLoader } from "@/components/shared/AutifyParticleLoader";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -135,10 +136,10 @@ export function CompileView({
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
       <div className="autify-surface-card p-6 sm:p-10 space-y-6 text-center">
-        <img
-          src="/images/logo_bradipo.png"
-          alt="Autify Mascotte"
-          className="mx-auto h-24 w-auto object-contain"
+        <AutifyParticleLoader
+          mode="text"
+          height={150}
+          ariaLabel="Animazione particellare Autify"
         />
 
         <div>

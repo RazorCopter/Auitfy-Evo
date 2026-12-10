@@ -2,7 +2,7 @@
 
 > **Distribuzione v5.8.0 — Termini e Condizioni:** le pubblicazioni ufficiali sono distribuite in `backend/app/terms_bundle` e conservate in `terms_documents`. Le conferme persistono in `terms_acknowledgements` con audit nello stesso commit. Il gate è in `verify_auth`, con eccezioni esplicite per termini, cambio obbligatorio della password, licenze e recupero amministrativo. Consultazione e dashboard amministrativa usano `/api/admin/terms`. Il registro backup comprende dodici collection e usa lo schema 3, con migrazione degli schemi 1 e 2. Procedure, API, indici e RBAC in [TERMS_OPERATIONS.md](TERMS_OPERATIONS.md).
 
-Single Source of Truth (SSOT) del Progetto — v5.13.3
+Single Source of Truth (SSOT) del Progetto — v5.14.0
 
 > **Aggiornamento v5.0.0 (Autify-Evo — Fork `RazorCopter/Auitfy-Evo.git`):** Rimozione integrale del frontend Flutter (`frontend_admin/` e artefatti Dart) e sostituzione con il nuovo frontend `frontend/` in Next.js + React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui + Bklit UI + Kokonut UI + Motion (static export servito da Nginx Alpine su `:8090`). Tema Chiaro unificato con loghi ufficiali Autify, mascotte Bradipo, watermark 1.5% e video originale nella Login. Backend FastAPI, database `autanalysis` e contratti C1–C8 preservati integralmente. Log operativo: `EVOLUTION_V5_LOG.md`.
 

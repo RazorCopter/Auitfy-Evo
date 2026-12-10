@@ -15,7 +15,6 @@ import {
   Sparkles,
   Info,
 } from "lucide-react";
-import { motion } from "motion/react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
 import type {
@@ -44,6 +43,7 @@ import AILoadingState, { type AgentStep } from "@/components/kokonutui/ai-loadin
 import AIToolApproval from "@/components/kokonutui/ai-tool-approval";
 import { EvaluationDetailView } from "@/components/evaluation-detail/EvaluationDetailView";
 import { DocumentReaderView } from "@/components/reader/DocumentReaderView";
+import { AutifyParticleLoader } from "@/components/shared/AutifyParticleLoader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -1009,13 +1009,11 @@ export function MultidimensionalView({
               </div>
 
               {analyzing ? (
-                <div className="flex flex-col items-center justify-center py-4 space-y-4">
-                  <motion.img
-                    src="/images/avatar_bradipo_hd.png"
-                    alt="Elaborazione IA"
-                    animate={{ scale: [1, 1.04, 1] }}
-                    transition={{ repeat: Infinity, duration: 2.2 }}
-                    className="h-24 w-24 rounded-full object-cover shadow-md border border-border"
+                <div className="flex flex-col items-center justify-center py-2 space-y-4">
+                  <AutifyParticleLoader
+                    mode="orb"
+                    height={175}
+                    ariaLabel="Intelligenza Artificiale in elaborazione"
                   />
                   <AILoadingState
                     collapseWhenDone={false}

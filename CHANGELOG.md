@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.14.0] - 2026-12-10 (Autify-Evo — Animazione Particellare Autify per IA & Nuova Valutazione)
+
+### Added & Enhanced
+- **Componente `AutifyParticleLoader` (`frontend/src/components/shared/AutifyParticleLoader.tsx`):** integrata l'animazione canvas a 900 particelle (`mode="orb"` sfera rotante e `mode="text"` wordmark `"Autify"`) con supporto `prefers-reduced-motion` e `ResizeObserver`.
+- **Generazione Relazione IA (`MultidimensionalView.tsx`):** mostrata la sfera particellare (`mode="orb"`) sopra lo stato di avanzamento durante l'interrogazione dell'IA.
+- **Scheda Nuova Valutazione (`CompileView.tsx`):** sostituita l'immagine statica del bradipo con l'animazione particellare `"Autify"` (`mode="text"`).
+
 ## [5.13.3] - 2026-12-10 (Autify-Evo — Fix Contrasto Pulsante Confronto Storico & Freeze Wizard Standard)
 
 ### Fixed
