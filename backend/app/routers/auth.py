@@ -104,6 +104,29 @@ async def auth_login(request: Request, payload: LoginRequest):
 
 # ── CRUD Utenze ─────────────────────────────────────────────────────────────
 
+@admin_router.post("/auth/refresh", tags=["Admin - Auth"])
+@_limiter.limit("30/minute")
+async def refresh_session(request: Request, auth: dict = Depends(verify_auth)):
+    """Rinnova il token JWT della sessione attiva (sliding session) finché è ancora valida."""
+    user = await users_collection.find_one({"username": auth["username"]})
+    if not user:
+        raise HTTPException(status_code=401, detail="Utente non trovato")
+    new_token = auth_module.create_access_token(
+        username=user["username"],
+        role=user.get("role", "viewer"),
+        ai_enabled=bool(user.get("ai_enabled", False)),
+        token_version=int(user.get("token_version", 1)),
+        account_id=user.get("_id"),
+    )
+    return {
+        "token": new_token,
+        "username": user["username"],
+        "role": user.get("role", "viewer"),
+        "ai_enabled": bool(user.get("ai_enabled", False)),
+        "must_change_password": bool(user.get("must_change_password", False)),
+    }
+
+
 @admin_router.post("/auth/change-password", tags=["Admin - Auth"])
 @_limiter.limit("10/minute")
 async def change_own_password(request: Request, payload: ChangePasswordRequest,

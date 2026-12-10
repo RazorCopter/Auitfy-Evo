@@ -58,6 +58,11 @@ export const autifyApi = {
       auth: false,
     }),
 
+  refreshSession: () =>
+    apiRequest<LoginResponse>("/api/admin/auth/refresh", {
+      method: "POST",
+    }),
+
   changeOwnPassword: (payload: ChangePasswordRequest) =>
     apiRequest<{ message?: string }>("/api/admin/auth/change-password", {
       method: "POST",

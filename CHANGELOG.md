@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.12.2] - 2026-12-10 (Autify-Evo — Rinnovo Automatico Sessione JWT durante Compilazioni Lunghe)
+
+### Fixed
+- **Logout forzato durante compilazioni lunghe (es. scala SIS):** aggiunto endpoint `POST /api/admin/auth/refresh` e rinnovo automatico silenzioso (*sliding session refresh*) ogni 12 minuti in `AppShell.tsx`, così il token JWT viene rinnovato in background finché l'operatore sta lavorando ed evita la scadenza improvvisa a metà compilazione.
+
 ## [5.12.1] - 2026-12-10 (Autify-Evo — Filtro per Operatore Referente in Gestione Utenza)
 
 ### Added

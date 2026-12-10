@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { AINotification, AuthSession } from "@/lib/types";
+import { autifyApi } from "@/lib/api";
+import { saveAuthSession } from "@/lib/auth/session";
 import { APP_VERSION } from "@/lib/version";
 import { AUTIFY_SPRING } from "@/lib/motion/presets";
 import {
@@ -168,6 +170,27 @@ export function AppShell({
       unsubBg();
       unsubTheme();
     };
+  }, []);
+
+  // Rinnovo automatico silenzioso della sessione (sliding refresh) ogni 12 minuti
+  useEffect(() => {
+    const REFRESH_INTERVAL_MS = 12 * 60 * 1000;
+    const renew = async () => {
+      try {
+        const res = await autifyApi.refreshSession();
+        saveAuthSession({
+          token: res.token,
+          username: res.username,
+          role: res.role,
+          ai_enabled: res.ai_enabled,
+          must_change_password: Boolean(res.must_change_password),
+        });
+      } catch {
+        // Se la sessione è già scaduta o revocata, il listener 401 gestirà il logout
+      }
+    };
+    const timer = window.setInterval(renew, REFRESH_INTERVAL_MS);
+    return () => window.clearInterval(timer);
   }, []);
 
   const toggleThemeMode = () => {
