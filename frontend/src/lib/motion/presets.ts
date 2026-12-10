@@ -20,9 +20,17 @@ export const AUTIFY_REDUCED_TRANSITION: Transition = {
 };
 
 export const fadeSlideUpVariants: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: { opacity: 1, y: 0, transition: AUTIFY_SPRING },
-  exit: { opacity: 0, y: -6, transition: AUTIFY_FAST_EASE },
+  hidden: { opacity: 0, y: 16, filter: "blur(6px)" },
+  visible: {
+    opacity: 1,
+    y: 0,
+    filter: "blur(0px)",
+    transition: {
+      duration: 0.52,
+      ease: [0.16, 1, 0.3, 1],
+    },
+  },
+  exit: { opacity: 0, y: -6, filter: "blur(2px)", transition: AUTIFY_FAST_EASE },
 };
 
 export const reducedFadeVariants: Variants = {
@@ -36,8 +44,8 @@ export const staggerContainerVariants: Variants = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.04,
-      delayChildren: 0.02,
+      staggerChildren: 0.06,
+      delayChildren: 0.03,
     },
   },
 };

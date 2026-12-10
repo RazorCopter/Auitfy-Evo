@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.12.0] - 2026-12-10 (Autify-Evo — Rifiniture MotionSites: Login Cinematografica & Micro-Interazioni Dashboard)
+
+### Enhanced
+- **Schermata di Login Cinematografica (`LoginView.tsx` & `globals.css`):**
+  - Loop video fluido senza stacco (*seamless rAF opacity fades* + *settle-zoom* iniziale), con pausa automatica sul primo fotogramma in `prefers-reduced-motion`;
+  - Scrim radiale *edge-blend* + pellicola *film grain* sottile anti-banding;
+  - Card `.ms-liquid-glass-card` con bordo sfumato *hairline rim* (`mask-composite: exclude`);
+  - Ingresso coreografato *staggered blur-rise* per logo, campi e pulsante **`Accedi`** con finitura `.ms-btn-shine` (*115° specular sweep* + arrow nudge).
+- **Micro-Interazioni Dashboard & Topbar (`DashboardView.tsx`, `presets.ts`, `AppShell.tsx`):**
+  - Ingresso *staggered blur-rise* (`--ease-out-expo`) sulla bento grid della Dashboard;
+  - Count-up fluido da `0` sui 4 KPI (`Copertura Globale %`, `Utenze Attive`, `Valutazioni Attive`, `Scale Mancanti`) e sull'anello SVG della Hero KPI Card;
+  - Bordo sfumato *hairline rim* e sheen sweep all'hover su `.autify-hero-kpi` e finitura `.ms-btn-shine` sul pulsante primario **`Nuova Valutazione`**.
+
 ## [5.11.0] - 2026-12-10 (Autify-Evo — Operatore Referente in Anagrafica, Delega Auditata in Compilazione & Avatar Utenza +50%)
 
 ### Added & Enhanced

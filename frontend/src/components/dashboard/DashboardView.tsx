@@ -180,6 +180,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [hoveredRing, setHoveredRing] = useState<number | null>(null);
+  const [kpiRevealed, setKpiRevealed] = useState(false);
   const prefersReduced = useReducedMotion();
 
   const sparkHover = useSparklineHover<TrendRow>();
@@ -210,6 +211,16 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
   useEffect(() => {
     loadStats();
   }, [loadStats]);
+
+  useEffect(() => {
+    if (!stats) return;
+    if (prefersReduced) {
+      setKpiRevealed(true);
+      return;
+    }
+    const id = requestAnimationFrame(() => setKpiRevealed(true));
+    return () => cancelAnimationFrame(id);
+  }, [stats, prefersReduced]);
 
   const missingScalesCount = useMemo(() => {
     if (!stats) return 0;
@@ -455,16 +466,18 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
           onClick={() => onNavigateToUsers({ filter: "incompleti" })}
           className="cursor-pointer autify-hero-kpi xl:col-span-4 p-5 flex items-center justify-between gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
         >
-          <div>
+          <div className="relative z-10">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/80">
               Copertura Globale
             </p>
             <div className="mt-1.5 text-4xl font-extrabold text-white tabular-nums leading-none">
               {stats ? (
                 <NumberFlow
-                  value={Math.round(
-                    stats.copertura_scale.coperti_percentuale ?? 0
-                  )}
+                  value={
+                    kpiRevealed
+                      ? Math.round(stats.copertura_scale.coperti_percentuale ?? 0)
+                      : 0
+                  }
                   suffix="%"
                 />
               ) : (
@@ -480,7 +493,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
             width="76"
             height="76"
             viewBox="0 0 80 80"
-            className="shrink-0"
+            className="relative z-10 shrink-0 drop-shadow-[0_2px_10px_rgba(255,255,255,0.28)]"
             aria-hidden="true"
           >
             <circle
@@ -503,17 +516,19 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
               strokeDashoffset={
                 201 -
                 (201 *
-                  Math.min(
-                    100,
-                    Math.max(
-                      0,
-                      Math.round(stats?.copertura_scale.coperti_percentuale ?? 0)
-                    )
-                  )) /
+                  (kpiRevealed
+                    ? Math.min(
+                        100,
+                        Math.max(
+                          0,
+                          Math.round(stats?.copertura_scale.coperti_percentuale ?? 0)
+                        )
+                      )
+                    : 0)) /
                   100
               }
               transform="rotate(-90 40 40)"
-              className="transition-all duration-700"
+              className="transition-all duration-1000 ease-out"
             />
           </svg>
         </motion.button>
@@ -530,7 +545,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
               </p>
               <div className="mt-1.5 text-3xl font-extrabold text-foreground tabular-nums">
                 {stats ? (
-                  <NumberFlow value={stats.totale_utenze_attive} />
+                  <NumberFlow value={kpiRevealed ? stats.totale_utenze_attive : 0} />
                 ) : (
                   "—"
                 )}
@@ -571,9 +586,11 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 {stats ? (
                   <NumberFlow
                     value={
-                      activeSparkDatum
-                        ? activeSparkDatum.valutazioni
-                        : stats.totale_valutazioni_eseguite
+                      !kpiRevealed
+                        ? 0
+                        : activeSparkDatum
+                          ? activeSparkDatum.valutazioni
+                          : stats.totale_valutazioni_eseguite
                     }
                   />
                 ) : (
@@ -613,7 +630,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 Scale Mancanti
               </p>
               <div className="mt-1.5 text-3xl font-extrabold text-foreground tabular-nums">
-                {stats ? <NumberFlow value={missingScalesCount} /> : "—"}
+                {stats ? <NumberFlow value={kpiRevealed ? missingScalesCount : 0} /> : "—"}
               </div>
               <p className="mt-1 text-xs font-medium text-muted-foreground">
                 {stats?.utenze_da_completare ?? 0} utenze da completare

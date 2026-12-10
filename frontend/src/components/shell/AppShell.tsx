@@ -451,7 +451,7 @@ export function AppShell({
                 <Button
                   size="sm"
                   onClick={onQuickCompile}
-                  className="cursor-pointer h-8 gap-1.5 rounded-xl text-xs font-bold shadow-xs"
+                  className="ms-btn-shine cursor-pointer h-8 gap-1.5 rounded-xl text-xs font-bold shadow-xs"
                 >
                   <PlusCircle className="h-3.5 w-3.5" />
                   Nuova Valutazione

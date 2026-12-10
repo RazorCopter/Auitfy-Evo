@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, User, Download, KeyRound } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
 import { clearAuthSession, saveAuthSession } from "@/lib/auth/session";
 import type { AuthSession } from "@/lib/types";
-import { AUTIFY_SPRING } from "@/lib/motion/presets";
 import { APP_VERSION } from "@/lib/version";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,8 +47,93 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
   // Banner PWA
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const prefersReduced = useReducedMotion();
+
+  // MotionSites: Seamless video loop with rAF opacity fades (zero hard cut)
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    video.playsInline = true;
+
+    if (prefersReduced) {
+      video.style.opacity = "1";
+      video.pause();
+      setVideoReady(true);
+      return;
+    }
+
+    let rafId = 0;
+    let gapTimer = 0;
+    let fadingOut = false;
+
+    const fadeTo = (target: number, durationMs = 500) => {
+      cancelAnimationFrame(rafId);
+      const from = parseFloat(video.style.opacity) || 0;
+      const start = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - start) / durationMs);
+        const eased = 1 - Math.pow(1 - t, 3);
+        video.style.opacity = String(from + (target - from) * eased);
+        if (t < 1) {
+          rafId = requestAnimationFrame(tick);
+        }
+      };
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const onReady = () => {
+      setVideoReady(true);
+      fadeTo(1, 550);
+    };
+
+    const onTimeUpdate = () => {
+      if (
+        !fadingOut &&
+        Number.isFinite(video.duration) &&
+        video.duration > 1.2 &&
+        video.duration - video.currentTime <= 0.55
+      ) {
+        fadingOut = true;
+        fadeTo(0, 500);
+      }
+    };
+
+    const onEnded = () => {
+      video.style.opacity = "0";
+      fadingOut = false;
+      window.clearTimeout(gapTimer);
+      gapTimer = window.setTimeout(() => {
+        video.currentTime = 0;
+        video.play().catch(() => {});
+        fadeTo(1, 500);
+      }, 100);
+    };
+
+    if (video.readyState >= 2) {
+      onReady();
+    } else {
+      video.addEventListener("loadeddata", onReady, { once: true });
+    }
+    video.addEventListener("timeupdate", onTimeUpdate);
+    video.addEventListener("ended", onEnded);
+    video.play().catch(() => {
+      video.style.opacity = "1";
+      setVideoReady(true);
+    });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(gapTimer);
+      video.removeEventListener("loadeddata", onReady);
+      video.removeEventListener("timeupdate", onTimeUpdate);
+      video.removeEventListener("ended", onEnded);
+    };
+  }, [prefersReduced]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -154,49 +238,89 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
     }
   };
 
+  const blurRise = (delay = 0) =>
+    prefersReduced
+      ? {}
+      : {
+          initial: { opacity: 0, y: 18, filter: "blur(8px)" },
+          animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+          transition: {
+            duration: 0.72,
+            delay,
+            ease: [0.16, 1, 0.3, 1] as const,
+          },
+        };
+
   return (
-    <div className="relative isolate flex min-h-screen w-full items-center justify-center overflow-hidden bg-slate-950 p-4">
-      {/* Video di sfondo originale Autify */}
+    <div className="relative isolate flex min-h-screen min-h-[100dvh] w-full items-center justify-center overflow-hidden bg-slate-950 p-4">
+      {/* Video di sfondo originale Autify con loop fluido rAF e settle-zoom */}
       <video
-        autoPlay
-        loop
+        ref={videoRef}
+        autoPlay={!prefersReduced}
         muted
         playsInline
         preload="auto"
+        aria-hidden="true"
+        style={{
+          opacity: 0,
+          transform: videoReady || prefersReduced ? "scale(1)" : "scale(1.05)",
+          transition: prefersReduced
+            ? "none"
+            : "transform 1.8s cubic-bezier(0.16, 1, 0.3, 1)",
+        }}
         className="fixed inset-0 z-0 h-full w-full object-cover pointer-events-none"
       >
         <source src="/videos/background.mp4" type="video/mp4" />
       </video>
 
-      {/* Overlay semitrasparente scuro al 45% per contrasto ottimale */}
+      {/* Edge-blend scrim radiale + leggero blur per protezione testo */}
       <div
         aria-hidden="true"
-        className="fixed inset-0 z-10 bg-black/45 backdrop-blur-[2px] pointer-events-none"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, rgba(2, 6, 23, 0.34) 0%, rgba(2, 6, 23, 0.62) 100%)",
+        }}
+        className="fixed inset-0 z-10 backdrop-blur-[2px] pointer-events-none"
+      />
+
+      {/* Film grain sottile anti-banding */}
+      <div
+        aria-hidden="true"
+        className="ms-film-grain fixed inset-0 z-10 pointer-events-none"
       />
 
       <motion.div
         key={shakeKey}
-        initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+        initial={
+          prefersReduced
+            ? false
+            : { opacity: 0, y: 20, scale: 0.985, filter: "blur(8px)" }
+        }
         animate={
           shakeKey > 0 && !prefersReduced
-            ? { opacity: 1, y: 0, x: [0, -8, 8, -5, 5, 0] }
-            : { opacity: 1, y: 0, x: 0 }
+            ? { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", x: [0, -8, 8, -5, 5, 0] }
+            : { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", x: 0 }
         }
         transition={
-          shakeKey > 0 ? { duration: 0.36, ease: "easeInOut" } : AUTIFY_SPRING
+          shakeKey > 0
+            ? { duration: 0.36, ease: "easeInOut" }
+            : { duration: 0.85, ease: [0.16, 1, 0.3, 1] }
         }
-        className="relative z-20 w-full max-w-[420px] rounded-[28px] border border-white/20 bg-slate-950/35 p-8 sm:p-10 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+        className="ms-liquid-glass-card relative z-20 w-full max-w-[420px] rounded-[28px] p-8 sm:p-10"
       >
-        <div className="mb-8 flex flex-col items-center text-center">
+        <motion.div
+          {...blurRise(0.12)}
+          className="mb-8 flex flex-col items-center text-center"
+        >
           <img
             src="/images/logoAutifyDark.png"
             alt="Autify"
-            className="h-28 w-auto object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.4)]"
+            className="h-28 w-auto object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
           />
-        </div>
+        </motion.div>
 
         <form onSubmit={handleLogin} className="space-y-4">
-          <div className="relative">
+          <motion.div {...blurRise(0.2)} className="relative">
             <User className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/65" />
             <Input
               id="login-username"
@@ -206,12 +330,12 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
               placeholder="Nome Utente"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="h-12 rounded-2xl border-white/25 bg-white/[0.04] pl-11 text-sm text-white placeholder:text-white/60 focus-visible:border-white/60 focus-visible:ring-blue-500/30"
+              className="h-12 rounded-2xl border-white/25 bg-white/[0.05] pl-11 text-sm text-white placeholder:text-white/60 focus-visible:border-white/60 focus-visible:ring-blue-500/30"
               required
             />
-          </div>
+          </motion.div>
 
-          <div className="relative">
+          <motion.div {...blurRise(0.28)} className="relative">
             <KeyRound className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/65" />
             <Input
               id="login-password"
@@ -221,7 +345,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
               placeholder="Chiave di Accesso"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="h-12 rounded-2xl border-white/25 bg-white/[0.04] pl-11 pr-11 text-sm text-white placeholder:text-white/60 focus-visible:border-white/60 focus-visible:ring-blue-500/30"
+              className="h-12 rounded-2xl border-white/25 bg-white/[0.05] pl-11 pr-11 text-sm text-white placeholder:text-white/60 focus-visible:border-white/60 focus-visible:ring-blue-500/30"
               required
             />
             <button
@@ -238,7 +362,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
                 <EyeOff className="h-4 w-4" />
               )}
             </button>
-          </div>
+          </motion.div>
 
           {errorMessage && (
             <div
@@ -249,14 +373,18 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
             </div>
           )}
 
-          <Button
-            type="submit"
-            disabled={isLoading}
-            className="mt-2 h-12 w-full gap-2 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-sm font-bold text-white shadow-[0_10px_30px_rgba(37,99,235,0.45)] transition-all"
-          >
-            <span>{isLoading ? "Accesso in corso..." : "Accedi"}</span>
-            {!isLoading && <ArrowRight className="h-4 w-4" />}
-          </Button>
+          <motion.div {...blurRise(0.36)}>
+            <Button
+              type="submit"
+              disabled={isLoading}
+              className="ms-btn-shine group mt-2 h-12 w-full gap-2 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-sm font-bold text-white shadow-[0_10px_30px_rgba(37,99,235,0.45)]"
+            >
+              <span>{isLoading ? "Accesso in corso..." : "Accedi"}</span>
+              {!isLoading && (
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+              )}
+            </Button>
+          </motion.div>
         </form>
 
         {installPrompt && (
