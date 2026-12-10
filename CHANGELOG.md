@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.13.0] - 2026-12-10 (Autify-Evo — Wizard SIS Guidato, Riquadri F/D/T Distinti & Auto-Salvataggio Bozza)
+
+### Enhanced
+- **Scala SIS — Riquadri F/D/T nettamente separati (`SisWizardView.tsx`):** in ogni item le tre dimensioni **Frequenza** (blu), **Durata** (viola) e **Tipo sostegno** (verde) sono ora racchiuse in tre riquadri distinti e colorati, con badge stato `0/3` → `3/3 ✓` su ogni card domanda.
+- **Percorso guidato sequenziale senza salti:** le sottosezioni `A–F` della Sezione 1 sono ora guidate passo-passo dal pulsante **`Prossima sottosezione`** (con contatori live `done/total` su ogni tab e macro-step + barra di avanzamento globale).
+- **Riepilogo finale interattivo:** mostra lo stato di ogni singola sottosezione (`A–F`, `Sez. 2`, `Sez. 3`) con pulsanti 1-click **`Completa →`** per raggiungere subito eventuali item mancanti.
+- **Auto-salvataggio bozza locale (`localStorage`):** salva automaticamente le risposte SIS ad ogni selezione, le ripristina al rientro e le pulisce a salvataggio avvenuto (con pulsante **`Azzera bozza`**).
+
 ## [5.12.2] - 2026-12-10 (Autify-Evo — Rinnovo Automatico Sessione JWT durante Compilazioni Lunghe)
 
 ### Fixed

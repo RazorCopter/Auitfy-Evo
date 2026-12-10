@@ -4,9 +4,11 @@ import { todayInRome } from "@/lib/evaluation-date";
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  RotateCcw,
   Save,
   ShieldAlert,
   UserCheck,
@@ -19,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Progress } from "@/components/ui/progress";
 
 interface SisWizardViewProps {
   patient: Patient;
@@ -41,11 +43,20 @@ const MACRO_STEPS = [
 const FDT_LABELS: {
   key: keyof SISItemResponse;
   label: string;
+  shortTag: string;
+  boxClass: string;
+  labelClass: string;
+  activeBtnClass: string;
   legend: string[];
 }[] = [
   {
     key: "F",
     label: "Frequenza",
+    shortTag: "F",
+    boxClass:
+      "border-blue-200/90 bg-blue-50/55 dark:border-blue-500/30 dark:bg-blue-950/25",
+    labelClass: "text-blue-700 dark:text-blue-300",
+    activeBtnClass: "border-blue-600 bg-blue-600 text-white shadow-xs",
     legend: [
       "0: nessuna / <1/mese",
       "1: almeno 1/mese",
@@ -57,6 +68,11 @@ const FDT_LABELS: {
   {
     key: "D",
     label: "Durata",
+    shortTag: "D",
+    boxClass:
+      "border-violet-200/90 bg-violet-50/55 dark:border-violet-500/30 dark:bg-violet-950/25",
+    labelClass: "text-violet-700 dark:text-violet-300",
+    activeBtnClass: "border-violet-600 bg-violet-600 text-white shadow-xs",
     legend: [
       "0: nessuno",
       "1: < 30 min",
@@ -68,6 +84,11 @@ const FDT_LABELS: {
   {
     key: "T",
     label: "Tipo sostegno",
+    shortTag: "T",
+    boxClass:
+      "border-emerald-200/90 bg-emerald-50/55 dark:border-emerald-500/30 dark:bg-emerald-950/25",
+    labelClass: "text-emerald-700 dark:text-emerald-300",
+    activeBtnClass: "border-emerald-600 bg-emerald-600 text-white shadow-xs",
     legend: [
       "0: nessuno",
       "1: monitoraggio",
@@ -91,6 +112,10 @@ export function SisWizardView({
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [macroStep, setMacroStep] = useState(0);
+  const [activeSubscaleIdx, setActiveSubscaleIdx] = useState(0);
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  const draftKey = `autify_sis_draft_${patient.id}_${scaleId}`;
 
   // Intake
   const [compileDate, setCompileDate] = useState(todayInRome);
@@ -110,6 +135,97 @@ export function SisWizardView({
   const [fdtAnswers, setFdtAnswers] = useState<Record<string, Partial<SISItemResponse>>>({});
   const [sez3Answers, setSez3Answers] = useState<Record<string, number>>({});
   const [sez3Confirmed, setSez3Confirmed] = useState(false);
+
+  // Ripristino automatico eventuale bozza salvata in localStorage
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(draftKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        fdtAnswers?: Record<string, Partial<SISItemResponse>>;
+        sez3Answers?: Record<string, number>;
+        sez3Confirmed?: boolean;
+        compileDate?: string;
+        operatorName?: string;
+        intervieweeName?: string;
+        livelloAssistenza?: string;
+        livelloDipendenza?: string;
+        inf1Nome?: string;
+        inf1Relazione?: string;
+        inf2Enabled?: boolean;
+        inf2Nome?: string;
+        inf2Relazione?: string;
+      };
+      const hasAnswers =
+        (parsed.fdtAnswers && Object.keys(parsed.fdtAnswers).length > 0) ||
+        (parsed.sez3Answers && Object.keys(parsed.sez3Answers).length > 0);
+      if (!hasAnswers) return;
+      if (parsed.fdtAnswers) setFdtAnswers(parsed.fdtAnswers);
+      if (parsed.sez3Answers) setSez3Answers(parsed.sez3Answers);
+      if (typeof parsed.sez3Confirmed === "boolean") setSez3Confirmed(parsed.sez3Confirmed);
+      if (parsed.compileDate) setCompileDate(parsed.compileDate);
+      if (parsed.operatorName) setOperatorName(parsed.operatorName);
+      if (parsed.intervieweeName) setIntervieweeName(parsed.intervieweeName);
+      if (parsed.livelloAssistenza) setLivelloAssistenza(parsed.livelloAssistenza);
+      if (parsed.livelloDipendenza) setLivelloDipendenza(parsed.livelloDipendenza);
+      if (parsed.inf1Nome) setInf1Nome(parsed.inf1Nome);
+      if (parsed.inf1Relazione) setInf1Relazione(parsed.inf1Relazione);
+      if (typeof parsed.inf2Enabled === "boolean") setInf2Enabled(parsed.inf2Enabled);
+      if (parsed.inf2Nome) setInf2Nome(parsed.inf2Nome);
+      if (parsed.inf2Relazione) setInf2Relazione(parsed.inf2Relazione);
+      setDraftRestored(true);
+      toast.info("Bozza SIS precedente ripristinata automaticamente.");
+    } catch {
+      // ignore corrupted draft
+    }
+  }, [draftKey]);
+
+  // Salvataggio automatico bozza in localStorage ad ogni modifica
+  useEffect(() => {
+    if (
+      Object.keys(fdtAnswers).length === 0 &&
+      Object.keys(sez3Answers).length === 0
+    ) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          fdtAnswers,
+          sez3Answers,
+          sez3Confirmed,
+          compileDate,
+          operatorName,
+          intervieweeName,
+          livelloAssistenza,
+          livelloDipendenza,
+          inf1Nome,
+          inf1Relazione,
+          inf2Enabled,
+          inf2Nome,
+          inf2Relazione,
+        })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [
+    draftKey,
+    fdtAnswers,
+    sez3Answers,
+    sez3Confirmed,
+    compileDate,
+    operatorName,
+    intervieweeName,
+    livelloAssistenza,
+    livelloDipendenza,
+    inf1Nome,
+    inf1Relazione,
+    inf2Enabled,
+    inf2Nome,
+    inf2Relazione,
+  ]);
 
   useEffect(() => {
     if (Object.keys(fdtAnswers).length === 0 && Object.keys(sez3Answers).length === 0) {
@@ -180,10 +296,67 @@ export function SisWizardView({
     return { sec1Subscales: subs, sec2Sections: s2, sec3Sections: s3 };
   }, [scale]);
 
-  const isComplete = (section: ScaleSection) => section.domande.every((q) => {
-    const answer = fdtAnswers[q.codice || q.id_domanda];
-    return answer?.F !== undefined && answer.D !== undefined && answer.T !== undefined;
-  });
+  const countFdtCompleted = (section: ScaleSection) =>
+    section.domande.filter((q) => {
+      const a = fdtAnswers[q.codice || q.id_domanda];
+      return a?.F !== undefined && a?.D !== undefined && a?.T !== undefined;
+    }).length;
+
+  const countSez3Completed = (section: ScaleSection) =>
+    section.domande.filter((q) => sez3Answers[q.codice || q.id_domanda] !== undefined).length;
+
+  const isComplete = (section: ScaleSection) =>
+    countFdtCompleted(section) === section.domande.length;
+
+  const sec1Done = sec1Subscales.reduce((sum, s) => sum + countFdtCompleted(s), 0);
+  const sec1Total = sec1Subscales.reduce((sum, s) => sum + s.domande.length, 0);
+  const sec2Done = sec2Sections.reduce((sum, s) => sum + countFdtCompleted(s), 0);
+  const sec2Total = sec2Sections.reduce((sum, s) => sum + s.domande.length, 0);
+  const sec3Done = sec3Sections.reduce((sum, s) => sum + countSez3Completed(s), 0);
+  const sec3Total = sec3Sections.reduce((sum, s) => sum + s.domande.length, 0);
+  const totalItems = sec1Total + sec2Total + sec3Total;
+  const totalDone = sec1Done + sec2Done + sec3Done;
+  const globalPct = totalItems > 0 ? Math.round((totalDone / totalItems) * 100) : 0;
+
+  const scrollTop = () => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleClearDraft = () => {
+    window.localStorage.removeItem(draftKey);
+    setFdtAnswers({});
+    setSez3Answers({});
+    setSez3Confirmed(false);
+    setDraftRestored(false);
+    setMacroStep(0);
+    setActiveSubscaleIdx(0);
+    toast.success("Bozza locale azzerata.");
+  };
+
+  const handleNextGuided = () => {
+    if (macroStep === 1 && activeSubscaleIdx < sec1Subscales.length - 1) {
+      setActiveSubscaleIdx((i) => i + 1);
+      scrollTop();
+      return;
+    }
+    setMacroStep((s) => Math.min(MACRO_STEPS.length - 1, s + 1));
+    scrollTop();
+  };
+
+  const handlePrevGuided = () => {
+    if (macroStep === 1 && activeSubscaleIdx > 0) {
+      setActiveSubscaleIdx((i) => i - 1);
+      scrollTop();
+      return;
+    }
+    if (macroStep === 2 && sec1Subscales.length > 0) {
+      setActiveSubscaleIdx(sec1Subscales.length - 1);
+    }
+    setMacroStep((s) => Math.max(0, s - 1));
+    scrollTop();
+  };
 
   const updateFdt = (
     key: string,
@@ -199,8 +372,18 @@ export function SisWizardView({
   const handleSubmit = async () => {
     if (!scale) return;
     if (!sec1Subscales.every(isComplete) || !sec2Sections.every(isComplete)) {
-      toast.warning("Seleziona frequenza, durata e tipo di sostegno per ogni item.");
-      setMacroStep(sec1Subscales.every(isComplete) ? 2 : 1);
+      const firstMissingSubIdx = sec1Subscales.findIndex((s) => !isComplete(s));
+      if (firstMissingSubIdx >= 0) {
+        setActiveSubscaleIdx(firstMissingSubIdx);
+        setMacroStep(1);
+        toast.warning(
+          `Completa tutti gli item della sottosezione "${sec1Subscales[firstMissingSubIdx].codice_sezione ?? sec1Subscales[firstMissingSubIdx].titolo_sezione}".`
+        );
+      } else {
+        setMacroStep(2);
+        toast.warning("Completa tutti gli item della Sezione 2 (Protezione e Tutela).");
+      }
+      scrollTop();
       return;
     }
     if (sec3Sections.some((section) => section.domande.some(
@@ -264,6 +447,7 @@ export function SisWizardView({
         risposte,
       });
 
+      window.localStorage.removeItem(draftKey);
       toast.success("Valutazione SIS salvata correttamente!");
       onCompleted();
     } catch (err) {
@@ -297,68 +481,130 @@ export function SisWizardView({
   }
 
   const renderFdtSections = (sections: ScaleSection[]) => (
-    <div className="space-y-4">
-      {sections.map((sec) => (
-        <div key={sec.titolo_sezione} className="space-y-3">
-          <h3 className="text-sm font-extrabold text-primary">
-            {sec.titolo_sezione}
-          </h3>
-          {sec.domande.map((q) => {
-            const key = q.codice || q.id_domanda;
-            const current = fdtAnswers[key] ?? {};
-            return (
-              <div
-                key={key}
-                className="rounded-2xl border border-border bg-secondary/30 p-4 space-y-3"
+    <div className="space-y-5">
+      {sections.map((sec) => {
+        const doneCount = countFdtCompleted(sec);
+        const totalCount = sec.domande.length;
+        const allDone = doneCount === totalCount && totalCount > 0;
+        return (
+          <div key={sec.titolo_sezione} className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-2.5">
+              <h3 className="text-sm sm:text-base font-extrabold text-primary">
+                {sec.titolo_sezione}
+              </h3>
+              <Badge
+                variant={allDone ? "default" : "secondary"}
+                className={
+                  allDone
+                    ? "bg-emerald-600 text-white font-bold"
+                    : "font-bold"
+                }
               >
-                <p className="text-sm font-bold text-foreground">
-                  <span className="mr-2 text-primary">{key}.</span>
-                  {q.testo_domanda}
-                </p>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  {FDT_LABELS.map((dim) => {
-                    const maxAllowed = key === "A3" && dim.key === "F" ? 3 : 4;
-                    return (
-                      <div key={dim.key} className="space-y-1.5">
-                        <span className="text-[11px] font-bold text-muted-foreground">
-                          {dim.label} (0–{maxAllowed})
-                        </span>
-                        <div className="flex gap-1.5">
-                          {[0, 1, 2, 3, 4].map((val) => {
-                            const disabled = val > maxAllowed;
-                            const active = current[dim.key] === val;
-                            return (
-                              <button
-                                key={val}
-                                type="button"
-                                disabled={disabled}
-                                title={dim.legend[val]}
-                                onClick={() => updateFdt(key, dim.key, val)}
-                                className={`h-8 flex-1 rounded-lg border text-xs font-extrabold transition-colors ${
-                                  disabled
-                                    ? "border-border/50 bg-muted/40 text-muted-foreground/40 cursor-not-allowed line-through"
-                                    : active
-                                      ? "border-primary bg-primary text-white"
-                                      : "border-border bg-card text-foreground hover:bg-secondary"
-                                }`}
-                              >
-                                {val}
-                              </button>
-                            );
-                          })}
+                {doneCount}/{totalCount} completati
+              </Badge>
+            </div>
+
+            {sec.domande.map((q) => {
+              const key = q.codice || q.id_domanda;
+              const current = fdtAnswers[key] ?? {};
+              const filledDims =
+                (current.F !== undefined ? 1 : 0) +
+                (current.D !== undefined ? 1 : 0) +
+                (current.T !== undefined ? 1 : 0);
+              const itemDone = filledDims === 3;
+              const itemPartial = filledDims > 0 && filledDims < 3;
+
+              return (
+                <div
+                  key={key}
+                  className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 transition-colors ${
+                    itemDone
+                      ? "border-emerald-300/80 bg-emerald-50/20 dark:border-emerald-500/35 dark:bg-emerald-950/15"
+                      : itemPartial
+                        ? "border-amber-300/90 bg-amber-50/25 dark:border-amber-500/40 dark:bg-amber-950/15"
+                        : "border-border bg-card/70 dark:bg-card/40"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm font-bold text-foreground leading-snug">
+                      <span className="inline-flex items-center justify-center rounded-lg bg-primary/12 px-2 py-0.5 text-xs font-extrabold text-primary mr-2">
+                        {key}
+                      </span>
+                      {q.testo_domanda}
+                    </p>
+                    <span
+                      className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        itemDone
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : itemPartial
+                            ? "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                            : "bg-secondary text-muted-foreground"
+                      }`}
+                    >
+                      {itemDone && <CheckCircle2 className="h-3 w-3" />}
+                      {filledDims}/3
+                    </span>
+                  </div>
+
+                  {/* 3 riquadri ben distinti per Frequenza, Durata e Tipo sostegno */}
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+                    {FDT_LABELS.map((dim) => {
+                      const maxAllowed = key === "A3" && dim.key === "F" ? 3 : 4;
+                      const selectedVal = current[dim.key];
+                      return (
+                        <div
+                          key={dim.key}
+                          className={`rounded-xl border p-3 space-y-2 ${dim.boxClass}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`text-[11px] font-extrabold uppercase tracking-wide ${dim.labelClass}`}>
+                              {dim.label} (0–{maxAllowed})
+                            </span>
+                            {selectedVal !== undefined && (
+                              <span className={`text-[10px] font-extrabold ${dim.labelClass}`}>
+                                Valore: {selectedVal}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex gap-1.5">
+                            {[0, 1, 2, 3, 4].map((val) => {
+                              const disabled = val > maxAllowed;
+                              const active = selectedVal === val;
+                              return (
+                                <button
+                                  key={val}
+                                  type="button"
+                                  disabled={disabled}
+                                  title={dim.legend[val]}
+                                  onClick={() => updateFdt(key, dim.key, val)}
+                                  className={`h-9 flex-1 rounded-lg border text-xs font-extrabold transition-all ${
+                                    disabled
+                                      ? "border-border/40 bg-muted/40 text-muted-foreground/40 cursor-not-allowed line-through"
+                                      : active
+                                        ? dim.activeBtnClass
+                                        : "border-border/80 bg-card/90 text-foreground hover:bg-card hover:border-foreground/30"
+                                  }`}
+                                >
+                                  {val}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground min-h-[16px] truncate">
+                            {selectedVal !== undefined
+                              ? dim.legend[selectedVal]
+                              : "Seleziona un punteggio..."}
+                          </p>
                         </div>
-                        <p className="text-[10px] text-muted-foreground truncate">
-                          {dim.legend[current[dim.key] ?? -1] ?? ""}
-                        </p>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      ))}
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 
@@ -386,28 +632,69 @@ export function SisWizardView({
               </p>
             </div>
           </div>
-          <Badge variant="secondary" className="font-bold">
-            Step {macroStep + 1} di {MACRO_STEPS.length}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            {(draftRestored || totalDone > 0) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleClearDraft}
+                className="h-8 gap-1 rounded-xl text-xs text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Azzera bozza
+              </Button>
+            )}
+            <Badge variant="secondary" className="font-bold">
+              {totalDone}/{totalItems} item ({globalPct}%)
+            </Badge>
+          </div>
         </div>
 
+        <Progress value={globalPct} className="h-2" />
+
         <div className="flex flex-wrap gap-2">
-          {MACRO_STEPS.map((label, idx) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => setMacroStep(idx)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                macroStep === idx
-                  ? "bg-primary text-white"
-                  : idx < macroStep
-                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                    : "bg-secondary text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {idx + 1}. {label}
-            </button>
-          ))}
+          {MACRO_STEPS.map((label, idx) => {
+            const stepMeta =
+              idx === 1
+                ? `${sec1Done}/${sec1Total}`
+                : idx === 2
+                  ? `${sec2Done}/${sec2Total}`
+                  : idx === 3
+                    ? `${sec3Done}/${sec3Total}`
+                    : null;
+            const stepComplete =
+              (idx === 1 && sec1Total > 0 && sec1Done === sec1Total) ||
+              (idx === 2 && sec2Total > 0 && sec2Done === sec2Total) ||
+              (idx === 3 && sec3Total > 0 && sec3Done === sec3Total && sez3Confirmed);
+            return (
+              <button
+                key={label}
+                type="button"
+                onClick={() => {
+                  setMacroStep(idx);
+                  scrollTop();
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                  macroStep === idx
+                    ? "bg-primary text-white shadow-xs"
+                    : stepComplete
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/35"
+                      : "bg-secondary text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {stepComplete && <CheckCircle2 className="h-3.5 w-3.5" />}
+                <span>
+                  {idx + 1}. {label}
+                </span>
+                {stepMeta && (
+                  <span className="opacity-80 font-mono text-[10px]">
+                    ({stepMeta})
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -556,35 +843,57 @@ export function SisWizardView({
 
         {macroStep === 1 && (
           <div className="space-y-4">
-            <h2 className="text-lg font-extrabold text-foreground">
-              Sezione 1 — Scala dei Bisogni di Sostegno (A–F)
-            </h2>
-            {sec1Subscales.length > 1 ? (
-              <Tabs defaultValue={sec1Subscales[0]?.titolo_sezione}>
-                <TabsList className="flex flex-wrap h-auto gap-1">
-                  {sec1Subscales.map((sub) => (
-                    <TabsTrigger
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-extrabold text-foreground">
+                  Sezione 1 — Scala dei Bisogni di Sostegno (A–F)
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Sottosezione {Math.min(activeSubscaleIdx + 1, sec1Subscales.length)} di{" "}
+                  {sec1Subscales.length} — usa &quot;Prossima sottosezione&quot; in fondo per
+                  procedere in ordine senza saltare nessuna area.
+                </p>
+              </div>
+            </div>
+
+            {sec1Subscales.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                {sec1Subscales.map((sub, idx) => {
+                  const done = countFdtCompleted(sub);
+                  const total = sub.domande.length;
+                  const complete = done === total && total > 0;
+                  const active = idx === activeSubscaleIdx;
+                  return (
+                    <button
                       key={sub.titolo_sezione}
-                      value={sub.titolo_sezione}
-                      className="text-xs font-bold"
+                      type="button"
+                      onClick={() => {
+                        setActiveSubscaleIdx(idx);
+                        scrollTop();
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
+                        active
+                          ? "border-primary bg-primary text-white shadow-xs"
+                          : complete
+                            ? "border-emerald-300 bg-emerald-50/80 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                            : done > 0
+                              ? "border-amber-300 bg-amber-50/80 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                              : "border-border bg-card text-foreground hover:bg-secondary"
+                      }`}
                     >
-                      {sub.codice_sezione ?? sub.titolo_sezione}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-                {sec1Subscales.map((sub) => (
-                  <TabsContent
-                    key={sub.titolo_sezione}
-                    value={sub.titolo_sezione}
-                    className="mt-4"
-                  >
-                    {renderFdtSections([sub])}
-                  </TabsContent>
-                ))}
-              </Tabs>
-            ) : (
-              renderFdtSections(sec1Subscales)
+                      {complete && <CheckCircle2 className="h-3.5 w-3.5" />}
+                      <span>{sub.codice_sezione ?? `Area ${idx + 1}`}</span>
+                      <span className="font-mono text-[10px] opacity-85">
+                        {done}/{total}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
+
+            {sec1Subscales[activeSubscaleIdx] &&
+              renderFdtSections([sec1Subscales[activeSubscaleIdx]])}
           </div>
         )}
 
@@ -675,47 +984,158 @@ export function SisWizardView({
           <div className="space-y-5">
             <div>
               <h2 className="text-lg font-extrabold text-foreground">
-                Ranking Top-4 (Sezione 2) &amp; Riepilogo
+                Verifica Completezza &amp; Salvataggio SIS
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Trascina le aree di protezione e tutela in ordine di priorità (le
-                prime 4 verranno evidenziate nell&apos;analisi).
+                Controlla lo stato di tutte le sezioni prima di salvare. Clicca su una
+                sezione incompleta per raggiungerla direttamente.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-border bg-secondary/40 p-4 text-xs space-y-1">
-              <p className="font-bold text-foreground flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Pronto per il salvataggio della valutazione SIS
-              </p>
-              <p className="text-muted-foreground">
-                Item Sez. 1–2 compilati: {Object.keys(fdtAnswers).length} · Conferma
-                Sez. 3: {sez3Confirmed ? "Sì" : "No"}
-              </p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {sec1Subscales.map((sub, idx) => {
+                const done = countFdtCompleted(sub);
+                const total = sub.domande.length;
+                const ok = done === total;
+                return (
+                  <div
+                    key={sub.titolo_sezione}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                      ok
+                        ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-500/35 dark:bg-emerald-950/20"
+                        : "border-amber-300 bg-amber-50/70 dark:border-amber-500/40 dark:bg-amber-950/25"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-foreground truncate">
+                        Sez. 1 · {sub.codice_sezione ?? sub.titolo_sezione}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {done}/{total} item completati
+                      </p>
+                    </div>
+                    {ok ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setActiveSubscaleIdx(idx);
+                          setMacroStep(1);
+                          scrollTop();
+                        }}
+                        className="h-7 rounded-lg text-[11px] font-bold shrink-0"
+                      >
+                        Completa →
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+
+              <div
+                className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                  sec2Done === sec2Total
+                    ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-500/35 dark:bg-emerald-950/20"
+                    : "border-amber-300 bg-amber-50/70 dark:border-amber-500/40 dark:bg-amber-950/25"
+                }`}
+              >
+                <div>
+                  <p className="font-bold text-foreground">Sez. 2 · Protezione e Tutela</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {sec2Done}/{sec2Total} item completati
+                  </p>
+                </div>
+                {sec2Done === sec2Total ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setMacroStep(2);
+                      scrollTop();
+                    }}
+                    className="h-7 rounded-lg text-[11px] font-bold shrink-0"
+                  >
+                    Completa →
+                  </Button>
+                )}
+              </div>
+
+              <div
+                className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                  sec3Done === sec3Total && sez3Confirmed
+                    ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-500/35 dark:bg-emerald-950/20"
+                    : "border-amber-300 bg-amber-50/70 dark:border-amber-500/40 dark:bg-amber-950/25"
+                }`}
+              >
+                <div>
+                  <p className="font-bold text-foreground">
+                    Sez. 3 · Bisogni Non Ordinari
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {sec3Done}/{sec3Total} item · Conferma: {sez3Confirmed ? "Sì" : "Mancante"}
+                  </p>
+                </div>
+                {sec3Done === sec3Total && sez3Confirmed ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setMacroStep(3);
+                      scrollTop();
+                    }}
+                    className="h-7 rounded-lg text-[11px] font-bold shrink-0"
+                  >
+                    Completa →
+                  </Button>
+                )}
+              </div>
             </div>
+
+            {totalDone === totalItems && (sez3Confirmed || sec3Sections.length === 0) ? (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 dark:border-emerald-500/35 dark:bg-emerald-950/20 p-4 text-xs flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                Tutti gli {totalItems} item sono completi. Pronto per il salvataggio della valutazione SIS!
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50/70 dark:border-amber-500/40 dark:bg-amber-950/20 p-4 text-xs flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                Mancano ancora {totalItems - totalDone} item{!sez3Confirmed && sec3Sections.length > 0 ? " o la spunta di conferma in Sezione 3" : ""} prima di poter salvare.
+              </div>
+            )}
           </div>
         )}
 
-        {/* Footer Navigazione Macro-Step */}
-        <div className="flex items-center justify-between border-t border-border pt-4">
+        {/* Footer Navigazione Guidata */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
           <Button
             variant="outline"
             disabled={macroStep === 0}
-            onClick={() => setMacroStep((s) => Math.max(0, s - 1))}
+            onClick={handlePrevGuided}
             className="gap-1.5 rounded-xl"
           >
             <ArrowLeft className="h-4 w-4" />
-            Step Precedente
+            {macroStep === 1 && activeSubscaleIdx > 0
+              ? `Precedente (${sec1Subscales[activeSubscaleIdx - 1]?.codice_sezione ?? "Area"})`
+              : "Step Precedente"}
           </Button>
 
           {macroStep < MACRO_STEPS.length - 1 ? (
             <Button
-              onClick={() =>
-                setMacroStep((s) => Math.min(MACRO_STEPS.length - 1, s + 1))
-              }
+              onClick={handleNextGuided}
               className="gap-1.5 rounded-xl font-bold"
             >
-              Step Successivo
+              {macroStep === 1 && activeSubscaleIdx < sec1Subscales.length - 1
+                ? `Prossima sottosezione (${sec1Subscales[activeSubscaleIdx + 1]?.codice_sezione ?? "Avanti"})`
+                : "Step Successivo"}
               <ArrowRight className="h-4 w-4" />
             </Button>
           ) : (

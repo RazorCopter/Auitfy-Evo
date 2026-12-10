@@ -1,2 +1,2 @@
 // Generato/sincronizzato da bump_version.py a partire da VERSION
-export const APP_VERSION = "5.12.2";
+export const APP_VERSION = "5.13.0";
