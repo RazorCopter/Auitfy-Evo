@@ -439,9 +439,14 @@ export function EvaluationDetailView({
             Torna al profilo
           </Button>
           <div>
-            <h1 className="text-lg font-extrabold text-foreground">
-              {scale.nome} — {patient.cognome} {patient.nome}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-extrabold text-foreground">
+                {scale.nome} — {patient.cognome} {patient.nome}
+              </h1>
+              <Badge variant="outline" className="font-mono text-[11px] font-bold">
+                v{Number((currentEval?.snapshot_scala as Record<string, unknown> | null)?.version ?? scale.version ?? 1)}
+              </Badge>
+            </div>
             {history.length > 0 && (
               <select
                 value={currentEval?.id_valutazione ?? ""}

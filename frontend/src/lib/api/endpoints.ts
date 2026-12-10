@@ -162,10 +162,25 @@ export const autifyApi = {
   importScale: (file: File) => {
     const fd = new FormData();
     fd.append("file", file);
-    return apiRequest<Scale>("/api/admin/import-scale", {
+    return apiRequest<{
+      message?: string;
+      id: string;
+      nome: string;
+      version?: number;
+    }>("/api/admin/import-scale", {
       method: "POST",
       body: fd,
     });
+  },
+
+  exportScale: async (scaleId: string, fallbackName?: string) => {
+    const { blob, filename } = await apiDownloadBlob(
+      `/api/admin/scales/${encodeURIComponent(scaleId)}/export`
+    );
+    triggerBrowserDownload(
+      blob,
+      filename ?? fallbackName ?? `${scaleId}.json`
+    );
   },
 
   updateScale: (scale: Scale) =>

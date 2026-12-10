@@ -25,5 +25,7 @@ export interface Scale {
   id: string;
   nome: string;
   descrizione: string;
+  version?: number;
+  protocol_family?: string | null;
   sezioni: ScaleSection[];
 }

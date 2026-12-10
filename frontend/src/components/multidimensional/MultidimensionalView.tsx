@@ -625,7 +625,10 @@ export function MultidimensionalView({
         <div className="space-y-1.5">
           <div className="flex items-start justify-between gap-2">
             <h3 className="text-sm font-extrabold text-foreground leading-snug">
-              {sc.nome}
+              {sc.nome}{" "}
+              <span className="ml-1 inline-flex items-center rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                v{sc.version ?? 1}
+              </span>
             </h3>
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${

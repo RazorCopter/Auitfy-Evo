@@ -193,6 +193,8 @@ class Scale(BaseModel):
     id: str
     nome: str
     descrizione: str
+    version: int = 1
+    protocol_family: Optional[str] = None
     sezioni: List[Section]
 
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.9.0] - 2026-12-10 (Autify-Evo — Protocolli Admin-Only Export JSON & Versioning v1/v2)
+
+### Added & Enhanced
+- **Export Protocollo JSON (solo Admin):** aggiunto endpoint `GET /api/admin/scales/{id}/export` (protetto RBAC `admin`, audit `EXPORT_SCALA`) con serializzazione re-importabile sia per scale standard (POS, San Martín, ODFLAB, SABS) sia per SIS, e pulsante **`Esporta JSON`** in `ProtocolsView.tsx`.
+- **Versioning Protocolli (`v1` / `v2` / …) & Immutabilità Storica:**
+  - Aggiunti `version` e `protocol_family` sul modello `Scale` e sugli snapshot congelati (`scale_snapshot`);
+  - Alla cancellazione di un protocollo usato su valutazioni esistenti, gli snapshot congelati restano preservati come **`v1`**;
+  - Alla successiva importazione di una nuova versione dello stesso protocollo, `resolve_next_protocol_version` assegna automaticamente **`v2`** (con ID versionato `<base_id>_v2`) per tutte le nuove compilazioni senza alterare lo storico `v1`;
+  - Badge **`v1` / `v2`** visibili in `ProtocolsView`, `MultidimensionalView` ed `EvaluationDetailView`.
+- **RBAC Protocolli:** rafforzato il controllo `admin` sia lato UI che backend su *Importa Protocollo JSON*, *Esporta JSON*, *Rinomina* ed *Elimina*.
+
 ## [5.8.0] - 2026-12-09
 
 - Pubblicati i Termini e Condizioni 2.0 con verifica SHA-256, presa visione persistente e controllo sulle API anche per le sessioni già attive.

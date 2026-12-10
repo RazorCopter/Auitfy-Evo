@@ -3,7 +3,7 @@ from ..uploads import UPLOAD_OPENAPI, upload_file
 from ..transactions import atomic
 from ..ai.ssrf import async_validate_base_url
 from ..ai.crypto import SecretConfigurationError, SecretDecryptionError
-from ..scale_import import _import_sis_scale
+from ..scale_import import _import_sis_scale, resolve_next_protocol_version
 from ..evaluation_contract import save_scale
 import logging
 from fastapi import APIRouter, HTTPException, status, UploadFile, File, Header, Depends, Request, Query
@@ -185,10 +185,16 @@ async def _import_scale_document(file, *, actor=None):
     if not sezioni:
         raise HTTPException(status_code=422, detail="Il JSON non contiene domini/sezioni")
 
+    versioned_id, next_version, family = await resolve_next_protocol_version(
+        scale_id, nome, scala_data.get("protocol_family")
+    )
+
     scale = Scale(
-        id=scale_id,
+        id=versioned_id,
         nome=nome,
         descrizione=descrizione,
+        version=next_version,
+        protocol_family=family,
         sezioni=sezioni,
     )
 
@@ -196,24 +202,116 @@ async def _import_scale_document(file, *, actor=None):
     extra_metadata = {
         key: value
         for key, value in scala_data.items()
-        if key not in {"id", "nome", "descrizione", "domini", "sezioni", "_id", "write_revision"}
+        if key not in {"id", "nome", "descrizione", "version", "protocol_family", "domini", "sezioni", "_id", "write_revision"}
     }
     scale_dict.update(extra_metadata)
 
-    await save_scale(scale_id, scale_dict, actor=actor, action="IMPORT_SCALA")
+    await save_scale(versioned_id, scale_dict, actor=actor, action="IMPORT_SCALA")
 
     total_questions = sum(len(s.domande) for s in sezioni)
     return {
-        "message": "Scala importata con successo",
-        "id": scale_id,
+        "message": f"Scala importata con successo (v{next_version})",
+        "id": versioned_id,
         "nome": nome,
+        "version": next_version,
         "sezioni": len(sezioni),
         "domande_totali": total_questions,
     }
 
 
+@admin_router.get("/scales/{id}/export", tags=["Admin - Configuration"])
+async def export_scale_json(id: str, auth: dict = Depends(verify_auth)):
+    """Esporta un protocollo in formato JSON re-importabile (solo Admin)."""
+    if auth["role"] != "admin":
+        raise HTTPException(403, "Solo l’amministratore può esportare protocolli")
+
+    doc = await scales_collection.find_one({"id": id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Protocollo non trovato")
+
+    clean_doc = {
+        k: v
+        for k, v in doc.items()
+        if k not in {"_id", "write_revision"}
+    }
+    version = int(clean_doc.get("version") or 1)
+    is_sis = (
+        clean_doc.get("tipo_scala") == "sis"
+        or bool(clean_doc.get("sottoscale"))
+        or "sis" in str(clean_doc.get("id", "")).lower()
+    )
+
+    if is_sis and clean_doc.get("sottoscale"):
+        scala_payload = {
+            k: v
+            for k, v in clean_doc.items()
+            if k not in {"sezioni"}
+        }
+        scala_payload["version"] = version
+    else:
+        domini_out = []
+        for sec in clean_doc.get("sezioni", []):
+            domande_out = []
+            for q in sec.get("domande", []):
+                q_out = {
+                    "codice": q.get("codice") or q.get("id_domanda"),
+                    "testo": q.get("testo_domanda", ""),
+                    "tipo": q.get("tipo", "likert"),
+                    "opzioni": [
+                        {
+                            "punteggio": opt.get("punteggio", 0),
+                            "etichetta": opt.get("testo_risposta", ""),
+                            **(
+                                {"descrizione": opt["descrizione"]}
+                                if opt.get("descrizione")
+                                else {}
+                            ),
+                        }
+                        for opt in q.get("opzioni", [])
+                    ],
+                }
+                if q.get("note"):
+                    q_out["note"] = q["note"]
+                if q.get("sottodomande"):
+                    q_out["sottodomande"] = q["sottodomande"]
+                domande_out.append(q_out)
+            dom_out = {
+                "codice": sec.get("codice_sezione") or "",
+                "nome": sec.get("titolo_sezione", ""),
+                "domande": domande_out,
+            }
+            if sec.get("descrizione_sezione"):
+                dom_out["descrizione"] = sec["descrizione_sezione"]
+            domini_out.append(dom_out)
+
+        scala_payload = {
+            "id": clean_doc.get("id"),
+            "nome": clean_doc.get("nome"),
+            "descrizione": clean_doc.get("descrizione", ""),
+            "version": version,
+            "domini": domini_out,
+        }
+        if clean_doc.get("protocol_family"):
+            scala_payload["protocol_family"] = clean_doc["protocol_family"]
+        for k, v in clean_doc.items():
+            if k not in {"id", "nome", "descrizione", "version", "protocol_family", "sezioni", "domini"}:
+                scala_payload[k] = v
+
+    raw_bytes = json.dumps({"scala": scala_payload}, ensure_ascii=False, indent=2).encode("utf-8")
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(clean_doc.get("nome") or id)).strip("_")[:50] or id
+    filename = f"{slug}_v{version}.json"
+    await log_audit("EXPORT_SCALA", auth["username"], f"Esportato protocollo {id} (v{version})", id)
+    return StreamingResponse(
+        io.BytesIO(raw_bytes),
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @admin_router.put("/scales/{id}", response_model=Scale, tags=["Admin - Configuration"])
 async def update_scale(id: str, scale: Scale, auth: dict = Depends(verify_auth)):
+    if auth["role"] != "admin":
+        raise HTTPException(403, "Solo l’amministratore può modificare protocolli")
     if scale.id != id:
         raise HTTPException(status_code=400, detail="L'ID nel corpo della richiesta non coincide con l'ID nel path")
     scale_dict = scale.model_dump()
@@ -229,10 +327,12 @@ async def update_scale(id: str, scale: Scale, auth: dict = Depends(verify_auth))
     if not existing:
         raise HTTPException(status_code=404, detail="Protocollo non trovato")
     await save_scale(id, scale_dict, actor=auth["username"])
-    return scale
+    return Scale(**{k: v for k, v in scale_dict.items() if k in Scale.model_fields})
 
 @admin_router.delete("/scales/{id}", tags=["Admin - Configuration"])
 async def delete_scale(id: str, auth: dict = Depends(verify_auth)):
+    if auth["role"] != "admin":
+        raise HTTPException(403, "Solo l’amministratore può eliminare protocolli")
     await save_scale(id, None, actor=auth["username"], action="CANCELLAZIONE_SCALA")
     return {"message": "Protocollo eliminato con successo"}
 

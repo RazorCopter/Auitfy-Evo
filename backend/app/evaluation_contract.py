@@ -14,6 +14,7 @@ def scale_snapshot(scale, provenance="original"):
     result.pop("write_revision", None)
     result.pop("snapshot_provenance", None)
     result.pop("snapshot_hash", None)
+    result.setdefault("version", 1)
     digest = hashlib.sha256(json_util.dumps(result, sort_keys=True).encode()).hexdigest()
     result["snapshot_hash"] = digest
     result["snapshot_provenance"] = provenance
