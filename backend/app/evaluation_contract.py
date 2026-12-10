@@ -90,12 +90,24 @@ def validate_answers(answers, scale, *, complete=True):
     aliases, questions = question_contract(scale)
     seen, normalized = set(), []
     for answer in answers:
-        ident = aliases.get(answer.get("codice_domanda"))
+        raw_code = answer.get("codice_domanda")
+        score = answer.get("punteggio")
+        # Legacy SIS SEZ3C: integer 0/1/2 answers sent with C1..C13 map to BC1..BC13
+        if (
+            type(score) is int
+            and isinstance(raw_code, str)
+            and raw_code.startswith("C")
+            and len(raw_code) > 1
+            and raw_code[1:].isdigit()
+            and f"BC{raw_code[1:]}" in questions
+        ):
+            ident = f"BC{raw_code[1:]}"
+        else:
+            ident = aliases.get(raw_code)
         if ident is None or ident in seen:
             raise ValueError("Domanda sconosciuta o risposta duplicata")
         seen.add(ident)
         question, tridimensional = questions[ident]
-        score = answer.get("punteggio")
         if tridimensional:
             if (not isinstance(score, dict) or set(score) != {"F", "D", "T"}
                     or any(type(v) is not int or not 0 <= v <= 4 for v in score.values())):

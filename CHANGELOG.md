@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.13.1] - 2026-12-10 (Autify-Evo — Fix Salvataggio SIS Sezione 3C `C1..C13` → `BC1..BC13`)
+
+### Fixed
+- **Errore `422 Domanda sconosciuta o risposta duplicata` al salvataggio della scala SIS:** risolto il conflitto tra i codici `C1..C13` della Sezione 3C (Comportamentale) e `C1..C9` della Sezione 1C sia in `SisWizardView.tsx` (normalizzazione `BC1..BC13`) sia in `backend/app/evaluation_contract.py` (`validate_answers` rimappa automaticamente le risposte intere `C1..C13` di `SEZ3C` su `BC1..BC13`).
+
 ## [5.13.0] - 2026-12-10 (Autify-Evo — Wizard SIS Guidato, Riquadri F/D/T Distinti & Auto-Salvataggio Bozza)
 
 ### Enhanced

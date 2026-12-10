@@ -302,8 +302,19 @@ export function SisWizardView({
       return a?.F !== undefined && a?.D !== undefined && a?.T !== undefined;
     }).length;
 
+  const getSez3QuestionKey = (sec: ScaleSection, q: { codice?: string | null; id_domanda: string }) => {
+    const raw = q.codice || q.id_domanda;
+    const secCode = (sec.codice_sezione ?? "").toUpperCase();
+    const isSez3c =
+      secCode === "SEZ3C" || sec.titolo_sezione.toLowerCase().includes("comportament");
+    if (isSez3c && /^C\d+$/.test(raw)) {
+      return `BC${raw.slice(1)}`;
+    }
+    return raw;
+  };
+
   const countSez3Completed = (section: ScaleSection) =>
-    section.domande.filter((q) => sez3Answers[q.codice || q.id_domanda] !== undefined).length;
+    section.domande.filter((q) => sez3Answers[getSez3QuestionKey(section, q)] !== undefined).length;
 
   const isComplete = (section: ScaleSection) =>
     countFdtCompleted(section) === section.domande.length;
@@ -387,7 +398,7 @@ export function SisWizardView({
       return;
     }
     if (sec3Sections.some((section) => section.domande.some(
-      (q) => sez3Answers[q.codice || q.id_domanda] === undefined
+      (q) => sez3Answers[getSez3QuestionKey(section, q)] === undefined
     ))) {
       toast.warning("Seleziona un valore per ogni item della Sezione 3.");
       setMacroStep(3);
@@ -414,7 +425,7 @@ export function SisWizardView({
 
       for (const sec of sec3Sections) {
         for (const q of sec.domande) {
-          const key = q.codice || q.id_domanda;
+          const key = getSez3QuestionKey(sec, q);
           risposte.push({
             codice_domanda: key,
             punteggio: sez3Answers[key],
@@ -923,7 +934,7 @@ export function SisWizardView({
                   {sec.titolo_sezione}
                 </h3>
                 {sec.domande.map((q) => {
-                  const key = q.codice || q.id_domanda;
+                  const key = getSez3QuestionKey(sec, q);
                   const val = sez3Answers[key];
                   return (
                     <div
