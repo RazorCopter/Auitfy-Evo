@@ -220,7 +220,7 @@ export function AutifyParticleLoader({
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl bg-slate-950/90 dark:bg-slate-950/75 border border-slate-800/70 ${className}`}
+      className={`relative w-full overflow-hidden rounded-2xl bg-white dark:bg-slate-950/75 border border-border/80 dark:border-slate-800/70 ${className}`}
       style={{ height }}
     >
       <canvas

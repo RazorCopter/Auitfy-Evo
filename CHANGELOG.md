@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.14.2] - 2026-12-10 (Autify-Evo — Sfondo Bianco per Sfera Particellare IA)
+
+### Changed
+- **Sfondo bianco per `AutifyParticleLoader` (`AutifyParticleLoader.tsx`):** impostato `bg-white` in tema chiaro (mantenendo `dark:bg-slate-950/75` in tema scuro) così la sfera particellare durante l'elaborazione IA si integra in modo uniforme nella card bianca.
+
 ## [5.14.1] - 2026-12-10 (Autify-Evo — Animazione Bradipo Particellare in Nuova Valutazione)
 
 ### Changed
