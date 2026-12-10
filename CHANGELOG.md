@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.13.3] - 2026-12-10 (Autify-Evo — Fix Contrasto Pulsante Confronto Storico & Freeze Wizard Standard)
+
+### Fixed
+- **Pulsante `Confronto Storico Attivo` bianco su bianco (`MultidimensionalView.tsx`):** rimosso `bg-white/80` quando `compareMode` è attivo, ripristinando il contrasto primario (`bg-primary text-primary-foreground`).
+- **Freeze avanzamento domande in `StandardWizardView.tsx` (es. San Martín dom. 71/95 `SP-65`):** rimosso `AnimatePresence mode="wait"` (che poteva bloccarsi su transizioni rapide) e usata chiave univoca `${currentIndex}-${currentItem.key}`.
+
 ## [5.13.2] - 2026-12-10 (Autify-Evo — Avvio Rapido Valutazione dal Profilo Utente)
 
 ### Added & Enhanced

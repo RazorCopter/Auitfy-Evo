@@ -430,20 +430,15 @@ export function StandardWizardView({
       {/* Phase 3: Questions */}
       {phase === "questions" && currentItem && (
         <div className="space-y-4">
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence initial={false}>
             <motion.div
-              key={currentItem.key}
+              key={`${currentIndex}-${currentItem.key}`}
               initial={
                 prefersReduced
                   ? { opacity: 0 }
-                  : { opacity: 0, x: direction * 24 }
+                  : { opacity: 0, x: direction * 20 }
               }
               animate={{ opacity: 1, x: 0 }}
-              exit={
-                prefersReduced
-                  ? { opacity: 0 }
-                  : { opacity: 0, x: direction * -24 }
-              }
               transition={AUTIFY_SPRING}
               className="autify-surface-card p-6 sm:p-8 space-y-6"
             >

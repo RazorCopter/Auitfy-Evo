@@ -760,7 +760,11 @@ export function MultidimensionalView({
               variant={compareMode ? "default" : "outline"}
               size="sm"
               onClick={() => setCompareMode((v) => !v)}
-              className="gap-1.5 rounded-xl bg-white/80 dark:bg-card font-bold"
+              className={
+                compareMode
+                  ? "gap-1.5 rounded-xl font-bold shadow-xs"
+                  : "gap-1.5 rounded-xl bg-white/80 dark:bg-card font-bold"
+              }
             >
               <GitCompare className="h-4 w-4" />
               {compareMode ? "Confronto Storico Attivo" : "Confronta Storico"}
