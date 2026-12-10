@@ -289,7 +289,7 @@ export default function HomePage() {
             ))}
 
           {activeTab === "protocols" && <ProtocolsView isAdmin={isAdmin} />}
-          {activeTab === "audit" && <AuditLogView />}
+          {activeTab === "audit" && <AuditLogView isAdmin={isAdmin} />}
           {activeTab === "settings" && (
             <SettingsView isAdmin={isAdmin} initialTab={settingsInitialTab} />
           )}

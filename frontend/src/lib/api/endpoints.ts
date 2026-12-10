@@ -16,8 +16,11 @@ import type {
   AggregatedEvaluation,
   AiAnalysis,
   AppSettingsPayload,
+  AuditLogQueryParams,
   AuditLogResponse,
+  AuditRetentionSettings,
   ChangePasswordRequest,
+  ClearAuditLogsResponse,
   DashboardStats,
   Evaluation,
   EvaluationUpdateRequest,
@@ -31,6 +34,7 @@ import type {
   PatientStatusFilter,
   PatientUpsertRequest,
   PsychometricAnalysis,
+  ResetUserPasswordResponse,
   Scale,
   SemanticPatientFilter,
   UserCreateRequest,
@@ -77,6 +81,12 @@ export const autifyApi = {
     apiRequest<void>(`/api/admin/users/${encodeURIComponent(username)}`, {
       method: "DELETE",
     }),
+
+  resetUserPassword: (username: string) =>
+    apiRequest<ResetUserPasswordResponse>(
+      `/api/admin/users/${encodeURIComponent(username)}/reset-password`,
+      { method: "POST" }
+    ),
 
   // --- LICENSE ---
   getLicenseStatus: (forceRemote = false) =>
@@ -390,5 +400,44 @@ export const autifyApi = {
     );
   },
 
-  getAuditLogs: () => apiRequest<AuditLogResponse[]>("/api/admin/audit-logs"),
+  getAuditLogs: (params?: AuditLogQueryParams) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set("search", params.search);
+    if (params?.date_from) qs.set("date_from", params.date_from);
+    if (params?.date_to) qs.set("date_to", params.date_to);
+    if (params?.limit) qs.set("limit", String(params.limit));
+    const q = qs.toString();
+    return apiRequest<AuditLogResponse[]>(
+      `/api/admin/audit-logs${q ? `?${q}` : ""}`
+    );
+  },
+
+  exportAuditLogsExcel: async (params?: AuditLogQueryParams) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set("search", params.search);
+    if (params?.date_from) qs.set("date_from", params.date_from);
+    if (params?.date_to) qs.set("date_to", params.date_to);
+    const q = qs.toString();
+    const { blob, filename } = await apiDownloadBlob(
+      `/api/admin/audit-logs/export${q ? `?${q}` : ""}`
+    );
+    triggerBrowserDownload(
+      blob,
+      filename ?? "autify_registro_eventi.xlsx"
+    );
+  },
+
+  getAuditRetention: () =>
+    apiRequest<AuditRetentionSettings>("/api/admin/settings/audit-retention"),
+
+  saveAuditRetention: (audit_retention_days: number) =>
+    apiRequest<AuditRetentionSettings>("/api/admin/settings/audit-retention", {
+      method: "PUT",
+      body: JSON.stringify({ audit_retention_days }),
+    }),
+
+  clearAuditLogs: () =>
+    apiRequest<ClearAuditLogsResponse>("/api/admin/audit-logs", {
+      method: "DELETE",
+    }),
 };

@@ -44,6 +44,13 @@ export interface UserCreateRequest {
   confirm_password: string;
   role: UserRole;
   ai_enabled: boolean;
+  must_change_password?: boolean;
+}
+
+export interface ResetUserPasswordResponse {
+  username: string;
+  temporary_password: string;
+  must_change_password: boolean;
 }
 
 export interface UserUpdateRequest {

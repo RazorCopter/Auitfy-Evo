@@ -17,6 +17,14 @@ import {
   Bot,
   Globe,
   ImageIcon,
+  Wand2,
+  Copy,
+  Check,
+  RotateCcw,
+  History,
+  AlertTriangle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
@@ -39,6 +47,38 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { TermsAdminPanel } from "@/components/terms/TermsAdminPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+function generateStrongPassword(length = 16): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "!@#$%&*+-=?";
+  const all = upper + lower + digits + symbols;
+  const pick = (pool: string) => {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return pool[arr[0] % pool.length];
+  };
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  for (let i = chars.length; i < length; i++) {
+    chars.push(pick(all));
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    const j = arr[0] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
 
 interface SettingsViewProps {
   isAdmin: boolean;
@@ -89,9 +129,28 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newConfirm, setNewConfirm] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [newMustChangePwd, setNewMustChangePwd] = useState(true);
   const [newRole, setNewRole] = useState<UserRole>("viewer");
   const [newAiEnabled, setNewAiEnabled] = useState(false);
   const [creatingUser, setCreatingUser] = useState(false);
+
+  // Reset Password & Temporary Credentials Dialog
+  const [resetTargetUser, setResetTargetUser] = useState<string | null>(null);
+  const [resettingPwd, setResettingPwd] = useState(false);
+  const [tempCreds, setTempCreds] = useState<{
+    username: string;
+    password: string;
+    reason: "created" | "reset";
+  } | null>(null);
+  const [copiedTempPwd, setCopiedTempPwd] = useState(false);
+
+  // Audit Log Retention & Clear
+  const [auditRetentionDays, setAuditRetentionDays] = useState<number>(365);
+  const [auditTotalEvents, setAuditTotalEvents] = useState<number | null>(null);
+  const [savingAuditRetention, setSavingAuditRetention] = useState(false);
+  const [exportingAudit, setExportingAudit] = useState(false);
+  const [clearingAudit, setClearingAudit] = useState(false);
 
   // Backup C1
   const [exportingDb, setExportingDb] = useState(false);
@@ -109,10 +168,15 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
     if (!isAdmin) return;
 
     try {
-      const [aiRes, usersRes] = await Promise.all([
+      const [aiRes, usersRes, auditRet] = await Promise.all([
         autifyApi.getAiSettings(),
         autifyApi.getUsers(),
+        autifyApi.getAuditRetention().catch(() => null),
       ]);
+      if (auditRet) {
+        setAuditRetentionDays(auditRet.audit_retention_days ?? 365);
+        setAuditTotalEvents(auditRet.total_events ?? null);
+      }
       setAi(aiRes);
       setProvider(aiRes.active_provider);
       setGeminiModel(aiRes.gemini.model);
@@ -293,6 +357,30 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
     }
   };
 
+  const handleGenerateNewUserPassword = () => {
+    const pwd = generateStrongPassword(16);
+    setNewPassword(pwd);
+    setNewConfirm(pwd);
+    setShowNewPassword(true);
+    setNewMustChangePwd(true);
+    toast.success(
+      "Password automatica generata. Verrà richiesto il cambio al primo accesso."
+    );
+  };
+
+  const handleCopyText = async (text: string, isTempModal = false) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (isTempModal) {
+        setCopiedTempPwd(true);
+        setTimeout(() => setCopiedTempPwd(false), 2000);
+      }
+      toast.success("Password copiata negli appunti.");
+    } catch {
+      toast.error("Impossibile copiare negli appunti.");
+    }
+  };
+
   const handleCreateUser = async (e: FormEvent) => {
     e.preventDefault();
     if (newPassword.length < 12) {
@@ -304,18 +392,30 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
       return;
     }
     setCreatingUser(true);
+    const createdUsername = newUsername.trim().toLowerCase();
+    const createdPassword = newPassword;
     try {
       await autifyApi.createUser({
-        username: newUsername.trim().toLowerCase(),
-        password: newPassword,
+        username: createdUsername,
+        password: createdPassword,
         confirm_password: newConfirm,
         role: newRole,
         ai_enabled: newAiEnabled,
+        must_change_password: newMustChangePwd,
       });
       setNewUsername("");
       setNewPassword("");
       setNewConfirm("");
+      setShowNewPassword(false);
+      setNewMustChangePwd(true);
       toast.success("Operatore creato correttamente.");
+      if (newMustChangePwd) {
+        setTempCreds({
+          username: createdUsername,
+          password: createdPassword,
+          reason: "created",
+        });
+      }
       await loadAll();
     } catch (err) {
       toast.error(
@@ -323,6 +423,86 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
       );
     } finally {
       setCreatingUser(false);
+    }
+  };
+
+  const handleConfirmResetPassword = async () => {
+    if (!resetTargetUser) return;
+    setResettingPwd(true);
+    try {
+      const res = await autifyApi.resetUserPassword(resetTargetUser);
+      setResetTargetUser(null);
+      setTempCreds({
+        username: res.username,
+        password: res.temporary_password,
+        reason: "reset",
+      });
+      toast.success(`Password temporanea generata per ${res.username}.`);
+      await loadAll();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Errore nel ripristino password."
+      );
+    } finally {
+      setResettingPwd(false);
+    }
+  };
+
+  const handleSaveAuditRetention = async () => {
+    const days = Math.max(7, Math.min(3650, Math.round(auditRetentionDays || 365)));
+    setSavingAuditRetention(true);
+    try {
+      const res = await autifyApi.saveAuditRetention(days);
+      setAuditRetentionDays(res.audit_retention_days);
+      setAuditTotalEvents(res.total_events ?? null);
+      toast.success(
+        res.purged_count && res.purged_count > 0
+          ? `Profondità impostata a ${res.audit_retention_days} giorni (${res.purged_count} eventi obsoleti rimossi).`
+          : `Profondità registro salvata a ${res.audit_retention_days} giorni.`
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Errore nel salvataggio profondità registro."
+      );
+    } finally {
+      setSavingAuditRetention(false);
+    }
+  };
+
+  const handleExportAuditFromSettings = async () => {
+    setExportingAudit(true);
+    try {
+      await autifyApi.exportAuditLogsExcel();
+      toast.success("Export Excel completo del registro scaricato.");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Errore esportazione Excel del registro."
+      );
+    } finally {
+      setExportingAudit(false);
+    }
+  };
+
+  const handleClearAuditLogs = async () => {
+    setClearingAudit(true);
+    try {
+      const res = await autifyApi.clearAuditLogs();
+      toast.success(res.message);
+      await loadAll();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Errore durante lo svuotamento del registro."
+      );
+    } finally {
+      setClearingAudit(false);
     }
   };
 
@@ -408,6 +588,12 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
             <TabsTrigger value="backup" className="gap-1.5 rounded-xl text-xs font-bold">
               <Database className="h-3.5 w-3.5" />
               Backup &amp; Ripristino
+            </TabsTrigger>
+          )}
+          {isAdmin && (
+            <TabsTrigger value="audit" className="gap-1.5 rounded-xl text-xs font-bold">
+              <History className="h-3.5 w-3.5" />
+              Registro &amp; Log
             </TabsTrigger>
           )}
           {isAdmin && <TabsTrigger value="terms" className="rounded-xl text-xs font-bold">
@@ -855,23 +1041,69 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
                     minLength={3}
                     className="rounded-xl"
                   />
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        Password temporanea
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={handleGenerateNewUserPassword}
+                          className="h-7 gap-1 rounded-lg px-2.5 text-[11px] font-bold"
+                        >
+                          <Wand2 className="h-3 w-3" />
+                          Genera automatica
+                        </Button>
+                        {newPassword && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleCopyText(newPassword)}
+                            className="h-7 gap-1 rounded-lg px-2 text-[11px]"
+                            title="Copia password"
+                          >
+                            <Copy className="h-3 w-3" />
+                            Copia
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="relative">
+                      <Input
+                        type={showNewPassword ? "text" : "password"}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Password (min. 12 caratteri)"
+                        required
+                        minLength={12}
+                        className="rounded-xl pr-10 font-mono text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        aria-label={showNewPassword ? "Nascondi password" : "Mostra password"}
+                      >
+                        {showNewPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
                   <Input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Password (min. 12 caratteri)"
-                    required
-                    minLength={12}
-                    className="rounded-xl"
-                  />
-                  <Input
-                    type="password"
+                    type={showNewPassword ? "text" : "password"}
                     value={newConfirm}
                     onChange={(e) => setNewConfirm(e.target.value)}
                     placeholder="Conferma password"
                     required
                     minLength={12}
-                    className="rounded-xl"
+                    className="rounded-xl font-mono text-xs"
                   />
                   <select
                     value={newRole}
@@ -881,6 +1113,13 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
                     <option value="viewer">Viewer (Sola lettura)</option>
                     <option value="admin">Amministratore</option>
                   </select>
+                  <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+                    <Checkbox
+                      checked={newMustChangePwd}
+                      onCheckedChange={(v) => setNewMustChangePwd(Boolean(v))}
+                    />
+                    <span>Richiedi cambio password obbligatorio al primo accesso</span>
+                  </label>
                   <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
                     <Checkbox
                       checked={newAiEnabled}
@@ -936,6 +1175,15 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
                             className="h-8 rounded-lg text-xs"
                           >
                             {u.ai_enabled ? "Disabilita IA" : "Abilita IA"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setResetTargetUser(u.username)}
+                            className="h-8 gap-1 rounded-lg text-xs text-amber-700 border-amber-200 hover:bg-amber-50 dark:text-amber-300 dark:border-amber-500/40 dark:hover:bg-amber-950/40"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Reset Password
                           </Button>
                           <HoldButton
                             variant="red"
@@ -1013,6 +1261,120 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
           </TabsContent>
         )}
 
+        {/* TAB REGISTRO & LOG */}
+        {isAdmin && (
+          <TabsContent value="audit">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="autify-surface-card p-6 lg:col-span-6 space-y-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-extrabold flex items-center gap-2">
+                      <History className="h-4 w-4 text-primary" />
+                      Profondità del Registro Eventi
+                    </h2>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Imposta il numero massimo di giorni di conservazione del registro
+                      eventi di sistema. Gli eventi più vecchi vengono rimossi
+                      automaticamente.
+                    </p>
+                  </div>
+                  {auditTotalEvents !== null && (
+                    <Badge variant="secondary" className="shrink-0 font-bold">
+                      {auditTotalEvents} eventi in archivio
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="audit-retention-days" className="text-xs font-bold uppercase text-muted-foreground">
+                    Giorni massimi di conservazione (7 – 3650)
+                  </Label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Input
+                      id="audit-retention-days"
+                      type="number"
+                      min={7}
+                      max={3650}
+                      value={auditRetentionDays}
+                      onChange={(e) =>
+                        setAuditRetentionDays(Number(e.target.value || 365))
+                      }
+                      className="w-36 rounded-xl font-bold"
+                    />
+                    <Button
+                      size="sm"
+                      onClick={handleSaveAuditRetention}
+                      disabled={savingAuditRetention}
+                      className="gap-1.5 rounded-xl font-bold"
+                    >
+                      <Save className="h-4 w-4" />
+                      {savingAuditRetention ? "Salvataggio..." : "Salva Profondità"}
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {[30, 90, 180, 365, 730].map((preset) => (
+                      <Button
+                        key={preset}
+                        type="button"
+                        size="sm"
+                        variant={auditRetentionDays === preset ? "default" : "outline"}
+                        onClick={() => setAuditRetentionDays(preset)}
+                        className="h-7 rounded-lg px-2.5 text-[11px] font-bold"
+                      >
+                        {preset} giorni
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="autify-surface-card p-6 lg:col-span-6 space-y-5 border-red-200/80 dark:border-red-900/60">
+                <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50/90 p-4 text-red-900 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200">
+                  <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                  <div className="space-y-1 text-xs">
+                    <p className="font-extrabold uppercase tracking-wide">
+                      Attenzione — Svuotamento Irreversibile
+                    </p>
+                    <p className="leading-relaxed">
+                      Lo svuotamento elimina definitivamente tutti gli eventi
+                      registrati nello storico di sistema. Prima di procedere è
+                      fortemente consigliato scaricare una copia completa in Excel per
+                      archiviazione.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleExportAuditFromSettings}
+                    disabled={exportingAudit}
+                    className="gap-1.5 rounded-xl font-bold"
+                  >
+                    <Download className="h-4 w-4" />
+                    {exportingAudit
+                      ? "Esportazione..."
+                      : "Esporta Excel Completo prima di svuotare"}
+                  </Button>
+
+                  <HoldButton
+                    variant="red"
+                    holdDuration={1800}
+                    holdingLabel="Tieni premuto per svuotare..."
+                    completeLabel="Registro svuotato"
+                    disabled={clearingAudit}
+                    onHoldComplete={handleClearAuditLogs}
+                    className="h-9 text-xs font-bold"
+                  >
+                    {clearingAudit ? "Svuotamento..." : "Svuota Registro Eventi"}
+                  </HoldButton>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+        )}
+
         {/* TAB LICENZA */}
         {isAdmin && <TabsContent value="terms"><TermsAdminPanel /></TabsContent>}
         <TabsContent value="license">
@@ -1071,6 +1433,121 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
           <BackgroundSettingsPanel />
         </TabsContent>
       </Tabs>
+
+      {/* DIALOG CONFERMA RESET PASSWORD */}
+      <Dialog
+        open={Boolean(resetTargetUser)}
+        onOpenChange={(open) => {
+          if (!open) setResetTargetUser(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <RotateCcw className="h-5 w-5 text-amber-500" />
+              Ripristina Password Operatore
+            </DialogTitle>
+            <DialogDescription>
+              Verrà generata una nuova password casuale per{" "}
+              <strong className="text-foreground">{resetTargetUser}</strong>. Tutte le
+              sessioni attive dell&apos;operatore saranno revocate e gli verrà
+              richiesto di impostare una nuova password personale al primo accesso.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setResetTargetUser(null)}
+              disabled={resettingPwd}
+              className="rounded-xl"
+            >
+              Annulla
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmResetPassword}
+              disabled={resettingPwd}
+              className="gap-1.5 rounded-xl font-bold"
+            >
+              <Wand2 className="h-4 w-4" />
+              {resettingPwd ? "Generazione..." : "Genera Password Casuale"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIALOG CREDENZIALI TEMPORANEE */}
+      <Dialog
+        open={Boolean(tempCreds)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setTempCreds(null);
+            setCopiedTempPwd(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" />
+              {tempCreds?.reason === "reset"
+                ? "Password Temporanea Generata"
+                : "Credenziali Nuovo Operatore"}
+            </DialogTitle>
+            <DialogDescription>
+              Consegna questa password temporanea all&apos;operatore{" "}
+              <strong className="text-foreground">{tempCreds?.username}</strong>. Al
+              primo accesso dovrà obbligatoriamente sostituirla con una password
+              personale.
+            </DialogDescription>
+          </DialogHeader>
+          {tempCreds && (
+            <div className="space-y-3 py-2">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 px-3.5 py-3">
+                <code className="select-all font-mono text-sm font-bold tracking-wide text-foreground break-all">
+                  {tempCreds.password}
+                </code>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleCopyText(tempCreds.password, true)}
+                  className="shrink-0 gap-1.5 rounded-lg text-xs font-bold"
+                >
+                  {copiedTempPwd ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      Copiata
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copia
+                    </>
+                  )}
+                </Button>
+              </div>
+              <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                Questa password non verrà mostrata nuovamente dopo la chiusura della
+                finestra.
+              </p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              onClick={() => {
+                setTempCreds(null);
+                setCopiedTempPwd(false);
+              }}
+              className="rounded-xl font-bold"
+            >
+              Ho copiato la password
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

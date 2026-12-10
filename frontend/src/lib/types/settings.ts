@@ -11,11 +11,30 @@ export interface AuditLogResponse {
   dettagli?: string | null;
 }
 
+export interface AuditLogQueryParams {
+  search?: string;
+  date_from?: string;
+  date_to?: string;
+  limit?: number;
+}
+
+export interface AuditRetentionSettings {
+  audit_retention_days: number;
+  total_events?: number;
+  purged_count?: number;
+}
+
+export interface ClearAuditLogsResponse {
+  deleted_count: number;
+  message: string;
+}
+
 export interface AppSettingsPayload {
   id?: string;
   viewer_ai_enabled?: boolean;
   scale_validity_months?: Record<string, number>;
   required_scale_types?: string[];
   expiry_warning_days?: number;
+  audit_retention_days?: number;
   [key: string]: unknown;
 }

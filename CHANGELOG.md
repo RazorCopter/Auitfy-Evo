@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.10.0] - 2026-12-10 (Autify-Evo — Badge Utenza 3 Stati, Export Excel & Retention Registro, Generatore/Reset Password Operatori)
+
+### Added & Enhanced
+- **Badge Scale in Utenza (3 stati cromatici):** rimossa la pill ridondante `Coperto` / `Incompleto` dalle card utente in `UsersView.tsx`; ogni utente mostra tutte le 6 scale (`POS`, `San Martín`, `SIS`, `OGVA`, `SABS`, `OSO`) codificate per stato: **Verde** (valida), **Arancio** (scaduta / in scadenza), **Rosso** (non compilata).
+- **Registro Eventi di Sistema — Export Excel, Profondità & Svuotamento (solo Admin):**
+  - Nuovo modulo `backend/app/xlsx_export.py` (OOXML `.xlsx` nativo zero-dipendenze con protezione formula-injection);
+  - Endpoint `GET /api/admin/audit-logs/export` per scaricare Excel **completo** o **parziale filtrato** (ricerca testuale + intervallo date `Dal`/`Al`) direttamente da `AuditLogView.tsx`;
+  - Nuova sezione **Impostazioni → Registro & Log** (solo Admin) con configurazione della **profondità massima in giorni** (`7–3650`, default `365`, endpoints `GET/PUT /api/admin/settings/audit-retention`) con pruning automatico degli eventi obsoleti;
+  - Azione protetta **Svuota Registro Eventi** (`DELETE /api/admin/audit-logs`) con alert rosso di avviso irreversibilità, pulsante rapido *Esporta Excel Completo prima di svuotare* e conferma `HoldButton`.
+- **Impostazioni → Operatori — Generatore Password & Reset Password con cambio al primo accesso:**
+  - Generatore automatico di password robusta (16 caratteri misti) nella creazione nuovo operatore con pulsante **Copia**, opzione `must_change_password: true` attiva di default e modale riepilogativa delle credenziali temporanee;
+  - Nuovo endpoint `POST /api/admin/users/{username}/reset-password` e pulsante **`Reset Password`** su ciascun operatore registrato: genera una password casuale temporanea, revoca le sessioni attive (`token_version + 1`), imposta `must_change_password: true` e mostra la password in modale con copia 1-click.
+
 ## [5.9.0] - 2026-12-10 (Autify-Evo — Protocolli Admin-Only Export JSON & Versioning v1/v2)
 
 ### Added & Enhanced

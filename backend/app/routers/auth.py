@@ -21,6 +21,8 @@ import re
 from pydantic import BaseModel, Field, ConfigDict
 from pymongo import ReturnDocument
 import uuid
+import secrets
+import string
 import io
 import os
 import asyncio
@@ -157,6 +159,7 @@ async def create_user(payload: UserCreate, request: Request):
     document = {
         "username": payload.username, "hashed_password": auth_module.hash_password(payload.password),
         "role": payload.role, "ai_enabled": payload.ai_enabled, "is_default": False,
+        "must_change_password": payload.must_change_password,
         "token_version": auth_module.new_session_epoch(), "created_at": now, "updated_at": now,
     }
     async def persist(session):
@@ -202,6 +205,68 @@ async def update_user(username: str, payload: UserUpdate, auth: dict = Depends(v
         await record("MODIFICA_OPERATORE", auth["username"], "Aggiornato account e autorizzazioni", username, session=session)
     await atomic(persist)
     return {"message": f"Utente '{username}' aggiornato con successo"}
+
+
+def _generate_random_password(length: int = 16) -> str:
+    """Genera una password temporanea crittograficamente sicura (min 12 char, <72 byte)."""
+    upper = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+    lower = "abcdefghijkmnopqrstuvwxyz"
+    digits = "23456789"
+    symbols = "!@#$%&*-_"
+    required = [
+        secrets.choice(upper),
+        secrets.choice(lower),
+        secrets.choice(digits),
+        secrets.choice(symbols),
+    ]
+    pool = upper + lower + digits + symbols
+    rest = [secrets.choice(pool) for _ in range(max(12, length) - len(required))]
+    chars = required + rest
+    secrets.SystemRandom().shuffle(chars)
+    return "".join(chars)
+
+
+@admin_router.post("/users/{username}/reset-password", tags=["Admin - Users"])
+async def reset_user_password(username: str, auth: dict = Depends(verify_auth)):
+    """Rigenera una password casuale temporanea per un operatore e forza il cambio al primo accesso."""
+    if auth["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Solo l'admin può ripristinare le password")
+    if auth["username"] == username:
+        raise HTTPException(status_code=400, detail="Per cambiare la tua password usa la scheda Account & Password")
+
+    user_doc = await users_collection.find_one({"username": username})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail=f"Utente '{username}' non trovato")
+
+    temp_password = _generate_random_password(16)
+    now = datetime.now(timezone.utc)
+    update_query = {
+        "$set": {
+            "hashed_password": auth_module.hash_password(temp_password),
+            "must_change_password": True,
+            "updated_at": now,
+        },
+        "$inc": {"token_version": 1},
+    }
+
+    async def persist(session):
+        result = await users_collection.update_one({"_id": user_doc["_id"]}, update_query, session=session)
+        if not result.matched_count:
+            raise HTTPException(409, "Account modificato o eliminato durante l'operazione")
+        await record(
+            "RESET_PASSWORD_OPERATORE",
+            auth["username"],
+            "Password ripristinata con valore casuale temporaneo; cambio obbligatorio al primo accesso",
+            username,
+            session=session,
+        )
+
+    await atomic(persist)
+    return {
+        "username": username,
+        "temporary_password": temp_password,
+        "must_change_password": True,
+    }
 
 @admin_router.delete("/users/{username}", tags=["Admin - Users"])
 async def delete_user(username: str, auth: dict = Depends(verify_auth)):

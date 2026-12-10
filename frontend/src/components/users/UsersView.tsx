@@ -62,53 +62,33 @@ const AVATAR_GRADIENTS = [
   "from-sky-500 to-cyan-600",
 ];
 
-function getPatientStatusStyle(status?: string | null): {
-  label: string;
-  className: string;
-} {
-  const s = (status ?? "").toLowerCase();
-  if (s === "coperti" || s === "coperto") {
+function getScaleChipMeta(
+  state?: string,
+  hasCompiledDate?: boolean
+): { className: string; status: "valid" | "expired" | "missing"; title: string } {
+  const s = (state ?? "").toLowerCase();
+  if (s === "valida" || (!s && hasCompiledDate)) {
     return {
-      label: "Coperto",
-      className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+      status: "valid",
+      title: "Scala valida",
+      className:
+        "border-emerald-200/90 dark:border-emerald-500/35 bg-emerald-50/90 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
     };
   }
-  if (s === "scaduti" || s === "scaduto") {
+  if (s === "scaduta" || s === "scaduto" || s === "in_scadenza") {
     return {
-      label: "Scaduto",
-      className: "border-red-200 bg-red-50 text-red-700",
-    };
-  }
-  if (s === "in_scadenza") {
-    return {
-      label: "In scadenza",
-      className: "border-amber-200 bg-amber-50 text-amber-800",
-    };
-  }
-  if (s === "mai_valutati" || s === "mai_valutato") {
-    return {
-      label: "Mai valutato",
-      className: "border-violet-200 bg-violet-50 text-violet-700",
+      status: "expired",
+      title: s === "in_scadenza" ? "Scala in scadenza" : "Scala scaduta",
+      className:
+        "border-orange-300/90 dark:border-orange-500/35 bg-orange-50/90 dark:bg-orange-500/15 text-orange-700 dark:text-orange-300",
     };
   }
   return {
-    label: "Incompleto",
-    className: "border-blue-200 bg-blue-50 text-blue-700",
+    status: "missing",
+    title: "Scala non compilata",
+    className:
+      "border-red-200/90 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/15 text-red-700 dark:text-red-300",
   };
-}
-
-function getScaleChipStyle(state?: string): string {
-  const s = (state ?? "").toLowerCase();
-  if (s === "valida") {
-    return "border-emerald-200/80 bg-emerald-50/90 text-emerald-700";
-  }
-  if (s === "in_scadenza") {
-    return "border-amber-200/80 bg-amber-50/90 text-amber-800";
-  }
-  if (s === "scaduta" || s === "scaduto") {
-    return "border-red-200/80 bg-red-50/90 text-red-700";
-  }
-  return "border-slate-200/80 bg-slate-50 text-slate-500";
 }
 
 const SEMANTIC_FILTERS: { id: SemanticPatientFilter; label: string; tone: string }[] = [
@@ -470,48 +450,45 @@ export function UsersView({
             }` || "UT";
             const avatarGradient =
               AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
-            const statusStyle = getPatientStatusStyle(p.stato_valutazioni);
             const scaleMap = p.stato_scale ?? {};
             const scaleChips = [
               {
                 key: "pos",
                 label: "POS",
-                present: Boolean(p.ultimo_pos_compilato || scaleMap.pos),
+                hasDate: Boolean(p.ultimo_pos_compilato),
                 state: scaleMap.pos?.stato,
               },
               {
                 key: "san_martin",
                 label: "San Martín",
-                present: Boolean(
-                  p.ultimo_san_martin_compilato || scaleMap.san_martin
-                ),
+                hasDate: Boolean(p.ultimo_san_martin_compilato),
                 state: scaleMap.san_martin?.stato,
               },
               {
                 key: "sis",
                 label: "SIS",
-                present: Boolean(p.ultimo_sis_compilato || scaleMap.sis),
+                hasDate: Boolean(p.ultimo_sis_compilato),
                 state: scaleMap.sis?.stato,
               },
               {
                 key: "ogva",
                 label: "OGVA",
-                present: Boolean(p.ultimo_ogva_compilato || scaleMap.ogva),
+                hasDate: Boolean(p.ultimo_ogva_compilato),
                 state: scaleMap.ogva?.stato,
               },
               {
                 key: "sabs",
                 label: "SABS",
-                present: Boolean(p.ultimo_sabs_compilato || scaleMap.sabs),
+                hasDate: Boolean(p.ultimo_sabs_compilato),
                 state: scaleMap.sabs?.stato,
               },
               {
                 key: "oso",
                 label: "OSO",
-                present: Boolean(p.ultimo_oso_compilato || scaleMap.oso),
+                hasDate: Boolean(p.ultimo_oso_compilato),
                 state: scaleMap.oso?.stato,
               },
-            ].filter((c) => c.present);
+            ];
 
             return (
               <motion.div
@@ -559,30 +536,25 @@ export function UsersView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  {p.stato_valutazioni && (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-bold ${statusStyle.className}`}
-                    >
-                      {statusStyle.label}
-                    </span>
-                  )}
-                  {scaleChips.map((chip) => (
-                    <span
-                      key={chip.key}
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${getScaleChipStyle(
-                        chip.state
-                      )}`}
-                    >
-                      {chip.state === "valida" ? (
-                        <CheckCircle2 className="h-3 w-3" />
-                      ) : chip.state === "in_scadenza" ? (
-                        <Clock className="h-3 w-3" />
-                      ) : chip.state === "scaduta" ? (
-                        <AlertCircle className="h-3 w-3" />
-                      ) : null}
-                      {chip.label}
-                    </span>
-                  ))}
+                  {scaleChips.map((chip) => {
+                    const meta = getScaleChipMeta(chip.state, chip.hasDate);
+                    return (
+                      <span
+                        key={chip.key}
+                        title={`${chip.label}: ${meta.title}`}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${meta.className}`}
+                      >
+                        {meta.status === "valid" ? (
+                          <CheckCircle2 className="h-3 w-3" />
+                        ) : meta.status === "expired" ? (
+                          <Clock className="h-3 w-3" />
+                        ) : (
+                          <AlertCircle className="h-3 w-3" />
+                        )}
+                        {chip.label}
+                      </span>
+                    );
+                  })}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">

@@ -12,6 +12,7 @@ class UserCreate(BaseModel):
     confirm_password: str
     role: str = Field(default="viewer", pattern="^(admin|viewer)$")
     ai_enabled: bool = False
+    must_change_password: bool = True
 
     @field_validator("username")
     @classmethod
