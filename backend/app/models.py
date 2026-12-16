@@ -359,3 +359,28 @@ class SISSupplementaryResult(BaseModel):
     alert_comportamentale: bool = False
     dettaglio_medico: SISSezione3Detail = SISSezione3Detail()
     dettaglio_comportamentale: SISSezione3Detail = SISSezione3Detail()
+
+
+# --- MODELLI BOZZE VALUTAZIONE ---
+
+class EvaluationDraftUpsert(BaseModel):
+    """Payload per il salvataggio incrementale di una bozza di valutazione."""
+    id_paziente: str
+    id_scala: str
+    scale_kind: str = Field(default="standard", pattern="^(standard|sis)$")
+    data_compilazione: Optional[str] = None
+    nome_operatore: Optional[str] = ""
+    nome_intervistato: Optional[str] = None
+    demographics: Optional[dict] = None
+    payload: dict = Field(default_factory=dict)
+    answered_count: int = Field(default=0, ge=0)
+    total_count: int = Field(default=0, ge=0)
+
+
+class EvaluationDraftResponse(EvaluationDraftUpsert):
+    """Bozza di valutazione arricchita per l'interfaccia."""
+    id: str
+    operatore_compilatore: str
+    patient_name: Optional[str] = None
+    scale_name: Optional[str] = None
+    updated_at: datetime

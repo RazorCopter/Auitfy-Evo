@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowRight, BookOpen, UserCheck } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { ArrowRight, BookOpen, Clock, Play, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
-import type { Patient, Scale } from "@/lib/types";
+import type { EvaluationDraft, Patient, Scale } from "@/lib/types";
 import { StandardWizardView } from "@/components/evaluations/StandardWizardView";
 import { SisWizardView } from "@/components/evaluations/SisWizardView";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 
@@ -37,6 +38,7 @@ export function CompileView({
 }: CompileViewProps) {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [scales, setScales] = useState<Scale[]>([]);
+  const [drafts, setDrafts] = useState<EvaluationDraft[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingPatients, setLoadingPatients] = useState(true);
   const [search, setSearch] = useState("");
@@ -49,6 +51,62 @@ export function CompileView({
     "none"
   );
   const [slothSettled, setSlothSettled] = useState(false);
+
+  const loadDrafts = useCallback(async () => {
+    try {
+      const list = await autifyApi.getEvaluationDrafts();
+      setDrafts(list);
+    } catch {
+      // ignore if offline
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeWizard === "none") {
+      loadDrafts();
+    }
+  }, [activeWizard, loadDrafts]);
+
+  const handleResumeDraft = (draft: EvaluationDraft) => {
+    const matchedPatient = patients.find((p) => p.id === draft.id_paziente);
+    const fullName = (draft.patient_name ?? "").trim();
+    const spaceIdx = fullName.indexOf(" ");
+    const fallbackPatient: Patient = matchedPatient ?? {
+      id: draft.id_paziente,
+      cognome: spaceIdx > 0 ? fullName.slice(0, spaceIdx) : fullName || draft.id_paziente,
+      nome: spaceIdx > 0 ? fullName.slice(spaceIdx + 1) : "",
+      attivo: true,
+      operatore_referente: draft.nome_operatore || null,
+    };
+    setSelectedPatient(fallbackPatient);
+    setSelectedScaleId(draft.id_scala);
+    const sc = scales.find((s) => s.id === draft.id_scala);
+    setActiveWizard(
+      draft.scale_kind === "sis" || isSisScale(sc) ? "sis" : "standard"
+    );
+  };
+
+  const handleDeleteDraft = async (draft: EvaluationDraft) => {
+    try {
+      await autifyApi.deleteEvaluationDraft(draft.id);
+      try {
+        window.localStorage.removeItem(
+          `autify_std_draft_${draft.id_paziente}_${draft.id_scala}`
+        );
+        window.localStorage.removeItem(
+          `autify_sis_draft_${draft.id_paziente}_${draft.id_scala}`
+        );
+      } catch {
+        // ignore
+      }
+      setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
+      toast.success("Bozza eliminata.");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Impossibile eliminare la bozza."
+      );
+    }
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSlothSettled(true), 1200);
@@ -139,7 +197,79 @@ export function CompileView({
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6 space-y-5">
+      {drafts.length > 0 && (
+        <div className="autify-surface-card p-5 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <h2 className="text-sm font-extrabold text-foreground">
+                Bozze in corso ({drafts.length})
+              </h2>
+            </div>
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Riprendi da dove hai interrotto
+            </span>
+          </div>
+          <div className="space-y-2.5">
+            {drafts.map((d) => {
+              const pct =
+                d.total_count > 0
+                  ? Math.min(100, Math.round((d.answered_count / d.total_count) * 100))
+                  : 0;
+              return (
+                <div
+                  key={d.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-secondary/35 px-4 py-3 text-left"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-extrabold text-foreground truncate">
+                        {d.patient_name || d.id_paziente}
+                      </p>
+                      <Badge variant="secondary" className="text-[10px] font-bold">
+                        {d.answered_count}/{d.total_count} ({pct}%)
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {d.scale_name || d.id_scala} · Aggiornata:{" "}
+                      {new Date(d.updated_at).toLocaleString("it-IT", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => handleResumeDraft(d)}
+                      className="h-8 gap-1.5 rounded-xl text-xs font-bold"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Riprendi
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => handleDeleteDraft(d)}
+                      aria-label="Elimina bozza"
+                      title="Elimina bozza"
+                      className="h-8 w-8 rounded-xl text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="autify-surface-card p-6 sm:p-10 space-y-6 text-center">
         <div className="relative mx-auto h-32 w-32 flex items-center justify-center">
           <img

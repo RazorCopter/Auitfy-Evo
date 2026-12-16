@@ -108,3 +108,24 @@ export interface PsychometricAnalysis {
   domini: PsychometricDomainResult[];
   [key: string]: unknown;
 }
+
+export interface EvaluationDraftUpsert {
+  id_paziente: string;
+  id_scala: string;
+  scale_kind: "standard" | "sis";
+  data_compilazione?: string | null;
+  nome_operatore?: string;
+  nome_intervistato?: string | null;
+  demographics?: Record<string, unknown> | null;
+  payload: Record<string, unknown>;
+  answered_count: number;
+  total_count: number;
+}
+
+export interface EvaluationDraft extends EvaluationDraftUpsert {
+  id: string;
+  operatore_compilatore: string;
+  patient_name?: string | null;
+  scale_name?: string | null;
+  updated_at: string;
+}

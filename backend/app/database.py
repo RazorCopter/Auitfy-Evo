@@ -16,6 +16,7 @@ database = client.autanalysis
 
 # Collezioni
 evaluations_collection = database.get_collection("evaluations")
+evaluation_drafts_collection = database.get_collection("evaluation_drafts")
 patients_collection = database.get_collection("patients")
 users_collection = database.get_collection("users")
 scales_collection = database.get_collection("scales")
@@ -30,7 +31,7 @@ terms_acknowledgements_collection = database.get_collection("terms_acknowledgeme
 
 # Registro unico del contratto backup. Aggiungere qui ogni nuova collection.
 BACKUP_COLLECTIONS = (
-    "patients", "evaluations", "scales", "users", "settings",
+    "patients", "evaluations", "evaluation_drafts", "scales", "users", "settings",
     "ai_analyses", "ai_jobs", "notifications", "audit_logs", "licenses",
     "terms_documents", "terms_acknowledgements",
 )

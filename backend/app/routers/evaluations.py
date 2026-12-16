@@ -11,8 +11,8 @@ _logger = logging.getLogger("autify")
 from typing import List, Optional
 from bson import ObjectId
 import httpx
-from ..models import Scale, Evaluation, Patient, PaginatedPatients, AppSettings, Section, Question, Option, DOMINI_POS, AggregatedEvaluation, EvaluationUpdateRequest, AiAnalysis, AiAnalysisCreate, AiAnalysisUpdate, AiAnalysisRequest, AiPdfRequest, UserCreate, UserUpdate, AuditLogCreate, AuditLogResponse
-from ..database import evaluations_collection, settings_collection, patients_collection, scales_collection, users_collection, ai_analyses_collection, audit_logs_collection
+from ..models import Scale, Evaluation, Patient, PaginatedPatients, AppSettings, Section, Question, Option, DOMINI_POS, AggregatedEvaluation, EvaluationUpdateRequest, EvaluationDraftUpsert, EvaluationDraftResponse, AiAnalysis, AiAnalysisCreate, AiAnalysisUpdate, AiAnalysisRequest, AiPdfRequest, UserCreate, UserUpdate, AuditLogCreate, AuditLogResponse
+from ..database import evaluations_collection, evaluation_drafts_collection, settings_collection, patients_collection, scales_collection, users_collection, ai_analyses_collection, audit_logs_collection
 from ..pdf_generator import generate_evaluation_pdf, generate_ai_analysis_pdf
 from ..analytics import compute_psychometric_analysis, compute_direct_scores, build_domain_map, calcola_punteggi_sis
 from datetime import datetime, timezone, timedelta
@@ -343,6 +343,14 @@ async def create_evaluation(request: Request, evaluation: Evaluation, auth_conte
     except DuplicateKeyError as exc:
         raise HTTPException(409, "Identificativo valutazione gia presente") from exc
     evaluation = Evaluation(**eval_dict)
+    try:
+        await evaluation_drafts_collection.delete_many({
+            "operatore_compilatore": operatore_autenticato,
+            "id_paziente": id_paziente,
+            "id_scala": id_scala,
+        })
+    except Exception:
+        _logger.warning("Pulizia bozza dopo salvataggio definitivo non riuscita")
     _invalidate_dashboard_cache()
 
     # Mantiene aggiornati i campi ultimo_*_compilato sul paziente (FUN-01, Task 8.2)
@@ -352,4 +360,103 @@ async def create_evaluation(request: Request, evaluation: Evaluation, auth_conte
         _logger.warning("Cache date non aggiornata dopo salvataggio; proiezione C6 usa le valutazioni sorgente")
         
     return evaluation
+
+
+async def _enrich_draft_doc(doc: dict) -> dict:
+    patient_doc = await patients_collection.find_one(
+        {"id": doc["id_paziente"]}, {"nome": 1, "cognome": 1}
+    )
+    scale_doc = await scales_collection.find_one(
+        {"id": doc["id_scala"]}, {"nome": 1}
+    )
+    patient_name = None
+    if patient_doc:
+        patient_name = f"{patient_doc.get('cognome', '')} {patient_doc.get('nome', '')}".strip() or None
+    return {
+        "id": doc["id"],
+        "operatore_compilatore": doc["operatore_compilatore"],
+        "id_paziente": doc["id_paziente"],
+        "id_scala": doc["id_scala"],
+        "scale_kind": doc.get("scale_kind", "standard"),
+        "data_compilazione": doc.get("data_compilazione"),
+        "nome_operatore": doc.get("nome_operatore", ""),
+        "nome_intervistato": doc.get("nome_intervistato"),
+        "demographics": doc.get("demographics"),
+        "payload": doc.get("payload") or {},
+        "answered_count": int(doc.get("answered_count") or 0),
+        "total_count": int(doc.get("total_count") or 0),
+        "patient_name": patient_name,
+        "scale_name": scale_doc.get("nome") if scale_doc else None,
+        "updated_at": doc["updated_at"],
+    }
+
+
+@client_router.get("/evaluation-drafts", response_model=List[EvaluationDraftResponse], tags=["Client - Evaluations"])
+@_limiter.limit("60/minute")
+async def list_evaluation_drafts(
+    request: Request,
+    id_paziente: Optional[str] = Query(default=None),
+    id_scala: Optional[str] = Query(default=None),
+    auth_context: dict = Depends(verify_auth),
+):
+    """Restituisce le bozze di compilazione salvate dall'operatore autenticato."""
+    query: dict = {"operatore_compilatore": auth_context.get("username") or ""}
+    if id_paziente:
+        query["id_paziente"] = id_paziente
+    if id_scala:
+        query["id_scala"] = id_scala
+    docs = await evaluation_drafts_collection.find(query).sort("updated_at", -1).to_list(length=100)
+    return [await _enrich_draft_doc(doc) for doc in docs]
+
+
+@client_router.put("/evaluation-drafts", response_model=EvaluationDraftResponse, tags=["Client - Evaluations"])
+@_limiter.limit("120/minute")
+async def upsert_evaluation_draft(
+    request: Request,
+    payload: EvaluationDraftUpsert,
+    auth_context: dict = Depends(verify_auth),
+):
+    """Salva o aggiorna una bozza di valutazione per l'operatore autenticato."""
+    patient_doc = await patients_collection.find_one({"id": payload.id_paziente}, {"_id": 1})
+    if not patient_doc:
+        raise HTTPException(status_code=404, detail=f"Utente '{payload.id_paziente}' non trovato")
+    scale_doc = await scales_collection.find_one({"id": payload.id_scala}, {"_id": 1})
+    if not scale_doc:
+        raise HTTPException(status_code=404, detail=f"Scala '{payload.id_scala}' non trovata")
+
+    operatore = auth_context.get("username") or "Operatore Sconosciuto"
+    draft_id = f"{operatore}::{payload.id_paziente}::{payload.id_scala}"
+    now = datetime.now(timezone.utc)
+    doc = {
+        "id": draft_id,
+        "operatore_compilatore": operatore,
+        **payload.model_dump(),
+        "updated_at": now,
+    }
+    await evaluation_drafts_collection.update_one(
+        {"id": draft_id},
+        {"$set": doc},
+        upsert=True,
+    )
+    return await _enrich_draft_doc(doc)
+
+
+@client_router.delete("/evaluation-drafts/{draft_id}", tags=["Client - Evaluations"])
+@_limiter.limit("60/minute")
+async def delete_evaluation_draft(
+    request: Request,
+    draft_id: str,
+    auth_context: dict = Depends(verify_auth),
+):
+    """Elimina una bozza di valutazione (proprietario o admin)."""
+    existing = await evaluation_drafts_collection.find_one({"id": draft_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Bozza non trovata")
+    if (
+        existing.get("operatore_compilatore") != auth_context.get("username")
+        and auth_context.get("role") != "admin"
+    ):
+        raise HTTPException(status_code=403, detail="Non autorizzato ad eliminare questa bozza")
+    await evaluation_drafts_collection.delete_one({"id": draft_id})
+    return {"message": "Bozza eliminata"}
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.16.0] - 2026-12-16 (Autify-Evo — Stato Bozza Persistente per Tutte le Scale)
+
+### Added & Enhanced
+- **Stato Bozza Persistente Server + `localStorage` (`evaluation_drafts`):**
+  - Nuovi endpoint `GET /api/client/evaluation-drafts`, `PUT /api/client/evaluation-drafts` e `DELETE /api/client/evaluation-drafts/{draft_id}` in `backend/app/routers/evaluations.py` (collection `evaluation_drafts`, con pulizia automatica al salvataggio definitivo della valutazione o alla cancellazione dell'utente);
+  - **Tutte le scale standard (`StandardWizardView.tsx`: POS, San Martín, OGVA, SABS, OSO) e scala SIS (`SisWizardView.tsx`):** auto-salvataggio immediato in `localStorage` + salvataggio debounced sul server, badge di stato `Bozza salvata`, pulsante **`Salva bozza ed esci`**, pulsante **`Azzera` / `Azzera bozza`** e ripristino automatico della versione più recente al rientro (anche dopo scadenza sessione o cambio dispositivo);
+  - **Pannello `Bozze in corso` in `CompileView.tsx`:** elenca le compilazioni interrotte con stato avanzamento (`risposte/totale` e `%`), data ultimo aggiornamento e pulsanti **`Riprendi`** (1-click) ed **`Elimina`**.
+
 ## [5.15.0] - 2026-12-10 (Autify-Evo — Restyling Profilo Multidimensionale a 3 Tab Executive)
 
 ### Enhanced

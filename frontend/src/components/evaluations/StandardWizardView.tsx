@@ -2,13 +2,15 @@
 
 import { todayInRome } from "@/lib/evaluation-date";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  BookmarkCheck,
   CheckCircle2,
   Keyboard,
   MessageSquarePlus,
+  RotateCcw,
   Save,
   UserCheck,
 } from "lucide-react";
@@ -74,6 +76,13 @@ export function StandardWizardView({
   const [compositeChecks, setCompositeChecks] = useState<Record<string, boolean[]>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [noteOpen, setNoteOpen] = useState(false);
+
+  // Draft state (localStorage + Server)
+  const draftKey = `autify_std_draft_${patient.id}_${scaleId}`;
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [draftRestored, setDraftRestored] = useState(false);
+  const hydratedRef = useRef(false);
 
   const prefersReduced = useReducedMotion();
 
@@ -144,6 +153,237 @@ export function StandardWizardView({
     flatQuestions.length > 0
       ? Math.round((answeredCount / flatQuestions.length) * 100)
       : 0;
+
+  // Ripristino bozza (Server + localStorage, scegliendo la più recente) al caricamento scala
+  useEffect(() => {
+    if (!scale || hydratedRef.current) return;
+    hydratedRef.current = true;
+    let active = true;
+
+    const restore = async () => {
+      interface StdDraftSnapshot {
+        updatedAtMs: number;
+        compileDate?: string;
+        operatorName?: string;
+        intervieweeName?: string;
+        demographics?: DemographicsData;
+        phase?: "preliminary" | "demographics" | "questions";
+        currentIndex?: number;
+        answers?: Record<string, number>;
+        compositeChecks?: Record<string, boolean[]>;
+        notes?: Record<string, string>;
+      }
+
+      let localSnap: StdDraftSnapshot | null = null;
+      try {
+        const raw = window.localStorage.getItem(draftKey);
+        if (raw) {
+          const parsed = JSON.parse(raw) as StdDraftSnapshot & { updated_at?: string };
+          localSnap = {
+            ...parsed,
+            updatedAtMs: parsed.updated_at ? Date.parse(parsed.updated_at) || 0 : 0,
+          };
+        }
+      } catch {
+        // ignore corrupted local draft
+      }
+
+      let serverSnap: StdDraftSnapshot | null = null;
+      try {
+        const list = await autifyApi.getEvaluationDrafts({
+          id_paziente: patient.id,
+          id_scala: scaleId,
+        });
+        const srv = list[0];
+        if (srv && active) {
+          setDraftId(srv.id);
+          const p = (srv.payload ?? {}) as Record<string, unknown>;
+          serverSnap = {
+            updatedAtMs: Date.parse(srv.updated_at) || 0,
+            compileDate: srv.data_compilazione ?? undefined,
+            operatorName: srv.nome_operatore || undefined,
+            intervieweeName: srv.nome_intervistato ?? undefined,
+            demographics: (srv.demographics as DemographicsData | null) ?? undefined,
+            phase:
+              p.phase === "preliminary" || p.phase === "demographics" || p.phase === "questions"
+                ? p.phase
+                : undefined,
+            currentIndex: typeof p.currentIndex === "number" ? p.currentIndex : undefined,
+            answers: (p.answers as Record<string, number> | undefined) ?? undefined,
+            compositeChecks:
+              (p.compositeChecks as Record<string, boolean[]> | undefined) ?? undefined,
+            notes: (p.notes as Record<string, string> | undefined) ?? undefined,
+          };
+        }
+      } catch {
+        // fallback silently to localStorage if offline
+      }
+
+      if (!active) return;
+      const chosen =
+        serverSnap && (!localSnap || serverSnap.updatedAtMs >= localSnap.updatedAtMs)
+          ? serverSnap
+          : localSnap;
+
+      if (!chosen) return;
+      const hasData =
+        (chosen.answers && Object.keys(chosen.answers).length > 0) ||
+        (chosen.notes && Object.keys(chosen.notes).length > 0) ||
+        (chosen.phase && chosen.phase !== "preliminary");
+      if (!hasData) return;
+
+      if (chosen.compileDate) setCompileDate(chosen.compileDate);
+      if (chosen.operatorName) setOperatorName(chosen.operatorName);
+      if (chosen.intervieweeName !== undefined) setIntervieweeName(chosen.intervieweeName);
+      if (chosen.demographics) setDemographics(chosen.demographics);
+      if (chosen.answers) setAnswers(chosen.answers);
+      if (chosen.compositeChecks) setCompositeChecks(chosen.compositeChecks);
+      if (chosen.notes) setNotes(chosen.notes);
+      if (chosen.phase) setPhase(chosen.phase);
+      if (typeof chosen.currentIndex === "number" && flatQuestions.length > 0) {
+        setCurrentIndex(Math.max(0, Math.min(flatQuestions.length - 1, chosen.currentIndex)));
+      }
+      setDraftStatus("saved");
+      setDraftRestored(true);
+      toast.info("Bozza precedente ripristinata automaticamente.");
+    };
+
+    restore();
+    return () => {
+      active = false;
+    };
+  }, [scale, draftKey, patient.id, scaleId, flatQuestions.length]);
+
+  const buildDraftPayload = useCallback(
+    () => ({
+      id_paziente: patient.id,
+      id_scala: scaleId,
+      scale_kind: "standard" as const,
+      data_compilazione: compileDate,
+      nome_operatore: operatorName.trim(),
+      nome_intervistato: intervieweeName.trim() || null,
+      demographics: isSanMartin ? demographics : null,
+      payload: {
+        phase,
+        currentIndex,
+        answers,
+        compositeChecks,
+        notes,
+      },
+      answered_count: Object.keys(answers).length,
+      total_count: flatQuestions.length,
+    }),
+    [
+      patient.id,
+      scaleId,
+      compileDate,
+      operatorName,
+      intervieweeName,
+      isSanMartin,
+      demographics,
+      phase,
+      currentIndex,
+      answers,
+      compositeChecks,
+      notes,
+      flatQuestions.length,
+    ]
+  );
+
+  // Salvataggio automatico locale + debounced sul server
+  useEffect(() => {
+    if (!scale) return;
+    const hasProgress =
+      Object.keys(answers).length > 0 ||
+      Object.keys(notes).length > 0 ||
+      phase !== "preliminary";
+    if (!hasProgress) return;
+
+    const nowIso = new Date().toISOString();
+    try {
+      window.localStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          updated_at: nowIso,
+          compileDate,
+          operatorName,
+          intervieweeName,
+          demographics,
+          phase,
+          currentIndex,
+          answers,
+          compositeChecks,
+          notes,
+        })
+      );
+    } catch {
+      // ignore quota errors
+    }
+
+    const timer = window.setTimeout(async () => {
+      setDraftStatus("saving");
+      try {
+        const res = await autifyApi.saveEvaluationDraft(buildDraftPayload());
+        setDraftId(res.id);
+        setDraftStatus("saved");
+      } catch {
+        setDraftStatus("error");
+      }
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    scale,
+    draftKey,
+    compileDate,
+    operatorName,
+    intervieweeName,
+    demographics,
+    phase,
+    currentIndex,
+    answers,
+    compositeChecks,
+    notes,
+    buildDraftPayload,
+  ]);
+
+  const handleSaveDraftAndExit = async () => {
+    setDraftStatus("saving");
+    try {
+      const res = await autifyApi.saveEvaluationDraft(buildDraftPayload());
+      setDraftId(res.id);
+      setDraftStatus("saved");
+      toast.success("Bozza salvata sul server. Potrai riprenderla in qualsiasi momento.");
+    } catch {
+      setDraftStatus("error");
+      toast.warning("Bozza salvata localmente (connessione al server non disponibile).");
+    }
+    onCancel();
+  };
+
+  const handleClearDraft = async () => {
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      // ignore
+    }
+    if (draftId) {
+      try {
+        await autifyApi.deleteEvaluationDraft(draftId);
+      } catch {
+        // ignore if already deleted
+      }
+    }
+    setDraftId(null);
+    setDraftStatus("idle");
+    setDraftRestored(false);
+    setAnswers({});
+    setCompositeChecks({});
+    setNotes({});
+    setCurrentIndex(0);
+    setPhase("preliminary");
+    toast.success("Bozza azzerata.");
+  };
 
   const goToIndex = useCallback(
     (next: number) => {
@@ -235,6 +475,11 @@ export function StandardWizardView({
         risposte,
       });
 
+      try {
+        window.localStorage.removeItem(draftKey);
+      } catch {
+        // ignore
+      }
       toast.success("Valutazione salvata correttamente!");
       onCompleted();
     } catch (err) {
@@ -290,19 +535,56 @@ export function StandardWizardView({
             </p>
           </div>
         </div>
-        {phase === "questions" && (
-          <div className="flex items-center gap-3 min-w-[200px]">
-            <div className="flex-1">
-              <div className="flex justify-between text-[11px] font-semibold text-muted-foreground mb-1">
-                <span>
-                  Domanda {currentIndex + 1}/{flatQuestions.length}
-                </span>
-                <span>{progressPct}%</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {draftStatus === "saving" && (
+            <span className="text-[11px] font-semibold text-muted-foreground">
+              Salvataggio bozza...
+            </span>
+          )}
+          {draftStatus === "saved" && (
+            <Badge variant="secondary" className="gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              <BookmarkCheck className="h-3 w-3" />
+              Bozza salvata
+            </Badge>
+          )}
+          {(draftRestored || answeredCount > 0 || phase !== "preliminary") && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleSaveDraftAndExit}
+                className="h-8 gap-1.5 rounded-xl text-xs font-bold"
+              >
+                <Save className="h-3.5 w-3.5" />
+                Salva bozza ed esci
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleClearDraft}
+                className="h-8 gap-1 rounded-xl text-xs text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Azzera
+              </Button>
+            </>
+          )}
+          {phase === "questions" && (
+            <div className="flex items-center gap-3 min-w-[180px]">
+              <div className="flex-1">
+                <div className="flex justify-between text-[11px] font-semibold text-muted-foreground mb-1">
+                  <span>
+                    Domanda {currentIndex + 1}/{flatQuestions.length}
+                  </span>
+                  <span>{progressPct}%</span>
+                </div>
+                <Progress value={progressPct} className="h-2" />
               </div>
-              <Progress value={progressPct} className="h-2" />
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Phase 1: Preliminary */}

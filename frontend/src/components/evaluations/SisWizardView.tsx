@@ -2,11 +2,12 @@
 
 import { todayInRome } from "@/lib/evaluation-date";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  BookmarkCheck,
   CheckCircle2,
   RotateCcw,
   Save,
@@ -113,7 +114,10 @@ export function SisWizardView({
   const [submitting, setSubmitting] = useState(false);
   const [macroStep, setMacroStep] = useState(0);
   const [activeSubscaleIdx, setActiveSubscaleIdx] = useState(0);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [draftRestored, setDraftRestored] = useState(false);
+  const hydratedRef = useRef(false);
 
   const draftKey = `autify_sis_draft_${patient.id}_${scaleId}`;
 
@@ -136,15 +140,20 @@ export function SisWizardView({
   const [sez3Answers, setSez3Answers] = useState<Record<string, number>>({});
   const [sez3Confirmed, setSez3Confirmed] = useState(false);
 
-  // Ripristino automatico eventuale bozza salvata in localStorage
+  // Ripristino automatico eventuale bozza (Server + localStorage, scegliendo la più recente)
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(draftKey);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as {
+    if (!scale || hydratedRef.current) return;
+    hydratedRef.current = true;
+    let active = true;
+
+    const restore = async () => {
+      interface SisDraftSnapshot {
+        updatedAtMs: number;
         fdtAnswers?: Record<string, Partial<SISItemResponse>>;
         sez3Answers?: Record<string, number>;
         sez3Confirmed?: boolean;
+        macroStep?: number;
+        activeSubscaleIdx?: number;
         compileDate?: string;
         operatorName?: string;
         intervieweeName?: string;
@@ -155,77 +164,111 @@ export function SisWizardView({
         inf2Enabled?: boolean;
         inf2Nome?: string;
         inf2Relazione?: string;
-      };
+      }
+
+      let localSnap: SisDraftSnapshot | null = null;
+      try {
+        const raw = window.localStorage.getItem(draftKey);
+        if (raw) {
+          const parsed = JSON.parse(raw) as SisDraftSnapshot & { updated_at?: string };
+          localSnap = {
+            ...parsed,
+            updatedAtMs: parsed.updated_at ? Date.parse(parsed.updated_at) || 0 : 0,
+          };
+        }
+      } catch {
+        // ignore corrupted local draft
+      }
+
+      let serverSnap: SisDraftSnapshot | null = null;
+      try {
+        const list = await autifyApi.getEvaluationDrafts({
+          id_paziente: patient.id,
+          id_scala: scaleId,
+        });
+        const srv = list[0];
+        if (srv && active) {
+          setDraftId(srv.id);
+          const p = (srv.payload ?? {}) as Record<string, unknown>;
+          const dem = (srv.demographics ?? {}) as Record<string, unknown>;
+          const inf1 = (dem.informatore_1 ?? {}) as Record<string, unknown>;
+          const inf2 = (dem.informatore_2 ?? {}) as Record<string, unknown>;
+          serverSnap = {
+            updatedAtMs: Date.parse(srv.updated_at) || 0,
+            fdtAnswers:
+              (p.fdtAnswers as Record<string, Partial<SISItemResponse>> | undefined) ??
+              undefined,
+            sez3Answers: (p.sez3Answers as Record<string, number> | undefined) ?? undefined,
+            sez3Confirmed:
+              typeof p.sez3Confirmed === "boolean" ? p.sez3Confirmed : undefined,
+            macroStep: typeof p.macroStep === "number" ? p.macroStep : undefined,
+            activeSubscaleIdx:
+              typeof p.activeSubscaleIdx === "number" ? p.activeSubscaleIdx : undefined,
+            compileDate: srv.data_compilazione ?? undefined,
+            operatorName: srv.nome_operatore || undefined,
+            intervieweeName: srv.nome_intervistato ?? undefined,
+            livelloAssistenza:
+              typeof dem.livello_assistenza === "string"
+                ? dem.livello_assistenza
+                : undefined,
+            livelloDipendenza:
+              typeof dem.livello_dipendenza === "string"
+                ? dem.livello_dipendenza
+                : undefined,
+            inf1Nome: typeof inf1.nome === "string" ? inf1.nome : undefined,
+            inf1Relazione:
+              typeof inf1.relazione === "string" ? inf1.relazione : undefined,
+            inf2Enabled: Boolean(dem.informatore_2),
+            inf2Nome: typeof inf2.nome === "string" ? inf2.nome : undefined,
+            inf2Relazione:
+              typeof inf2.relazione === "string" ? inf2.relazione : undefined,
+          };
+        }
+      } catch {
+        // offline fallback
+      }
+
+      if (!active) return;
+      const chosen =
+        serverSnap && (!localSnap || serverSnap.updatedAtMs >= localSnap.updatedAtMs)
+          ? serverSnap
+          : localSnap;
+
+      if (!chosen) return;
       const hasAnswers =
-        (parsed.fdtAnswers && Object.keys(parsed.fdtAnswers).length > 0) ||
-        (parsed.sez3Answers && Object.keys(parsed.sez3Answers).length > 0);
+        (chosen.fdtAnswers && Object.keys(chosen.fdtAnswers).length > 0) ||
+        (chosen.sez3Answers && Object.keys(chosen.sez3Answers).length > 0);
       if (!hasAnswers) return;
-      if (parsed.fdtAnswers) setFdtAnswers(parsed.fdtAnswers);
-      if (parsed.sez3Answers) setSez3Answers(parsed.sez3Answers);
-      if (typeof parsed.sez3Confirmed === "boolean") setSez3Confirmed(parsed.sez3Confirmed);
-      if (parsed.compileDate) setCompileDate(parsed.compileDate);
-      if (parsed.operatorName) setOperatorName(parsed.operatorName);
-      if (parsed.intervieweeName) setIntervieweeName(parsed.intervieweeName);
-      if (parsed.livelloAssistenza) setLivelloAssistenza(parsed.livelloAssistenza);
-      if (parsed.livelloDipendenza) setLivelloDipendenza(parsed.livelloDipendenza);
-      if (parsed.inf1Nome) setInf1Nome(parsed.inf1Nome);
-      if (parsed.inf1Relazione) setInf1Relazione(parsed.inf1Relazione);
-      if (typeof parsed.inf2Enabled === "boolean") setInf2Enabled(parsed.inf2Enabled);
-      if (parsed.inf2Nome) setInf2Nome(parsed.inf2Nome);
-      if (parsed.inf2Relazione) setInf2Relazione(parsed.inf2Relazione);
+
+      if (chosen.fdtAnswers) setFdtAnswers(chosen.fdtAnswers);
+      if (chosen.sez3Answers) setSez3Answers(chosen.sez3Answers);
+      if (typeof chosen.sez3Confirmed === "boolean") setSez3Confirmed(chosen.sez3Confirmed);
+      if (typeof chosen.macroStep === "number") {
+        setMacroStep(Math.max(0, Math.min(MACRO_STEPS.length - 1, chosen.macroStep)));
+      }
+      if (typeof chosen.activeSubscaleIdx === "number") {
+        setActiveSubscaleIdx(Math.max(0, chosen.activeSubscaleIdx));
+      }
+      if (chosen.compileDate) setCompileDate(chosen.compileDate);
+      if (chosen.operatorName) setOperatorName(chosen.operatorName);
+      if (chosen.intervieweeName) setIntervieweeName(chosen.intervieweeName);
+      if (chosen.livelloAssistenza) setLivelloAssistenza(chosen.livelloAssistenza);
+      if (chosen.livelloDipendenza) setLivelloDipendenza(chosen.livelloDipendenza);
+      if (chosen.inf1Nome) setInf1Nome(chosen.inf1Nome);
+      if (chosen.inf1Relazione) setInf1Relazione(chosen.inf1Relazione);
+      if (typeof chosen.inf2Enabled === "boolean") setInf2Enabled(chosen.inf2Enabled);
+      if (chosen.inf2Nome) setInf2Nome(chosen.inf2Nome);
+      if (chosen.inf2Relazione) setInf2Relazione(chosen.inf2Relazione);
+      setDraftStatus("saved");
       setDraftRestored(true);
       toast.info("Bozza SIS precedente ripristinata automaticamente.");
-    } catch {
-      // ignore corrupted draft
-    }
-  }, [draftKey]);
+    };
 
-  // Salvataggio automatico bozza in localStorage ad ogni modifica
-  useEffect(() => {
-    if (
-      Object.keys(fdtAnswers).length === 0 &&
-      Object.keys(sez3Answers).length === 0
-    ) {
-      return;
-    }
-    try {
-      window.localStorage.setItem(
-        draftKey,
-        JSON.stringify({
-          fdtAnswers,
-          sez3Answers,
-          sez3Confirmed,
-          compileDate,
-          operatorName,
-          intervieweeName,
-          livelloAssistenza,
-          livelloDipendenza,
-          inf1Nome,
-          inf1Relazione,
-          inf2Enabled,
-          inf2Nome,
-          inf2Relazione,
-        })
-      );
-    } catch {
-      // ignore quota errors
-    }
-  }, [
-    draftKey,
-    fdtAnswers,
-    sez3Answers,
-    sez3Confirmed,
-    compileDate,
-    operatorName,
-    intervieweeName,
-    livelloAssistenza,
-    livelloDipendenza,
-    inf1Nome,
-    inf1Relazione,
-    inf2Enabled,
-    inf2Nome,
-    inf2Relazione,
-  ]);
+    restore();
+    return () => {
+      active = false;
+    };
+  }, [scale, draftKey, patient.id, scaleId]);
 
   useEffect(() => {
     if (Object.keys(fdtAnswers).length === 0 && Object.keys(sez3Answers).length === 0) {
@@ -335,8 +378,154 @@ export function SisWizardView({
     }
   };
 
-  const handleClearDraft = () => {
-    window.localStorage.removeItem(draftKey);
+  const buildSisDraftPayload = useCallback(
+    () => ({
+      id_paziente: patient.id,
+      id_scala: scaleId,
+      scale_kind: "sis" as const,
+      data_compilazione: compileDate,
+      nome_operatore: operatorName.trim(),
+      nome_intervistato: intervieweeName.trim() || null,
+      demographics: {
+        livello_assistenza: livelloAssistenza || null,
+        livello_dipendenza: livelloDipendenza || null,
+        informatore_1: inf1Nome ? { nome: inf1Nome, relazione: inf1Relazione } : null,
+        informatore_2:
+          inf2Enabled && inf2Nome
+            ? { nome: inf2Nome, relazione: inf2Relazione }
+            : null,
+      },
+      payload: {
+        macroStep,
+        activeSubscaleIdx,
+        fdtAnswers,
+        sez3Answers,
+        sez3Confirmed,
+      },
+      answered_count: totalDone,
+      total_count: totalItems,
+    }),
+    [
+      patient.id,
+      scaleId,
+      compileDate,
+      operatorName,
+      intervieweeName,
+      livelloAssistenza,
+      livelloDipendenza,
+      inf1Nome,
+      inf1Relazione,
+      inf2Enabled,
+      inf2Nome,
+      inf2Relazione,
+      macroStep,
+      activeSubscaleIdx,
+      fdtAnswers,
+      sez3Answers,
+      sez3Confirmed,
+      totalDone,
+      totalItems,
+    ]
+  );
+
+  // Salvataggio automatico bozza locale + debounced sul server
+  useEffect(() => {
+    if (!scale) return;
+    if (
+      Object.keys(fdtAnswers).length === 0 &&
+      Object.keys(sez3Answers).length === 0
+    ) {
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    try {
+      window.localStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          updated_at: nowIso,
+          macroStep,
+          activeSubscaleIdx,
+          fdtAnswers,
+          sez3Answers,
+          sez3Confirmed,
+          compileDate,
+          operatorName,
+          intervieweeName,
+          livelloAssistenza,
+          livelloDipendenza,
+          inf1Nome,
+          inf1Relazione,
+          inf2Enabled,
+          inf2Nome,
+          inf2Relazione,
+        })
+      );
+    } catch {
+      // ignore quota errors
+    }
+
+    const timer = window.setTimeout(async () => {
+      setDraftStatus("saving");
+      try {
+        const res = await autifyApi.saveEvaluationDraft(buildSisDraftPayload());
+        setDraftId(res.id);
+        setDraftStatus("saved");
+      } catch {
+        setDraftStatus("error");
+      }
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    scale,
+    draftKey,
+    macroStep,
+    activeSubscaleIdx,
+    fdtAnswers,
+    sez3Answers,
+    sez3Confirmed,
+    compileDate,
+    operatorName,
+    intervieweeName,
+    livelloAssistenza,
+    livelloDipendenza,
+    inf1Nome,
+    inf1Relazione,
+    inf2Enabled,
+    inf2Nome,
+    inf2Relazione,
+    buildSisDraftPayload,
+  ]);
+
+  const handleSaveDraftAndExit = async () => {
+    setDraftStatus("saving");
+    try {
+      const res = await autifyApi.saveEvaluationDraft(buildSisDraftPayload());
+      setDraftId(res.id);
+      setDraftStatus("saved");
+      toast.success("Bozza SIS salvata sul server. Potrai riprenderla in qualsiasi momento.");
+    } catch {
+      setDraftStatus("error");
+      toast.warning("Bozza SIS salvata localmente (connessione al server non disponibile).");
+    }
+    onCancel();
+  };
+
+  const handleClearDraft = async () => {
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      // ignore
+    }
+    if (draftId) {
+      try {
+        await autifyApi.deleteEvaluationDraft(draftId);
+      } catch {
+        // ignore
+      }
+    }
+    setDraftId(null);
+    setDraftStatus("idle");
     setFdtAnswers({});
     setSez3Answers({});
     setSez3Confirmed(false);
@@ -644,17 +833,40 @@ export function SisWizardView({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {draftStatus === "saving" && (
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                Salvataggio bozza...
+              </span>
+            )}
+            {draftStatus === "saved" && (
+              <Badge variant="secondary" className="gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                <BookmarkCheck className="h-3 w-3" />
+                Bozza salvata
+              </Badge>
+            )}
             {(draftRestored || totalDone > 0) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleClearDraft}
-                className="h-8 gap-1 rounded-xl text-xs text-muted-foreground hover:text-foreground"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Azzera bozza
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSaveDraftAndExit}
+                  className="h-8 gap-1.5 rounded-xl text-xs font-bold"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  Salva bozza ed esci
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleClearDraft}
+                  className="h-8 gap-1 rounded-xl text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Azzera bozza
+                </Button>
+              </>
             )}
             <Badge variant="secondary" className="font-bold">
               {totalDone}/{totalItems} item ({globalPct}%)

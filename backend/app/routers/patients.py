@@ -176,7 +176,7 @@ async def delete_patient(id: str, auth_context: dict = Depends(verify_auth)):
         result = await database.patients.delete_one({"id": id}, session=session)
         if result.deleted_count == 0:
             raise HTTPException(404, "Utente non trovato")
-        for collection in ("evaluations", "ai_analyses", "ai_jobs", "notifications"):
+        for collection in ("evaluations", "evaluation_drafts", "ai_analyses", "ai_jobs", "notifications"):
             await database[collection].delete_many({"id_paziente": id}, session=session)
         await record("CANCELLAZIONE_UTENTE", auth_context["username"], "Eliminata anagrafica e dati collegati inclusi job e notifiche", id, session=session)
     await atomic(remove)

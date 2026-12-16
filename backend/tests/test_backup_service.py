@@ -130,6 +130,7 @@ def test_legacy_requires_complete_old_collection_set_and_converts_dates(archive)
     del archive["collections"]["notifications"]
     del archive["collections"]["terms_documents"]
     del archive["collections"]["terms_acknowledgements"]
+    del archive["collections"]["evaluation_drafts"]
     archive["collections"]["evaluations"][0]["data_compilazione"] = "2026-10-29 12:00:00+00:00"
     migrated = backup.validate_document(archive)
     assert migrated["collections"]["ai_jobs"] == []
@@ -277,6 +278,7 @@ def test_c1_07_legacy_idempotent_double_validation(archive):
     del archive["collections"]["notifications"]
     del archive["collections"]["terms_documents"]
     del archive["collections"]["terms_acknowledgements"]
+    del archive["collections"]["evaluation_drafts"]
     archive["collections"]["evaluations"][0]["data_compilazione"] = "2026-10-29T12:00:00+00:00"
     v1 = backup.validate_document(archive)
     assert v1["metadata"]["schema_version"] == 3
@@ -293,6 +295,7 @@ def test_c1_08_legacy_partial_and_corrupt_rejected(archive):
     del archive["collections"]["notifications"]
     del archive["collections"]["terms_documents"]
     del archive["collections"]["terms_acknowledgements"]
+    del archive["collections"]["evaluation_drafts"]
     del archive["collections"]["evaluations"]
     with pytest.raises(HTTPException) as caught:
         backup.validate_document(archive)

@@ -32,12 +32,13 @@ MAGIC = b"AUTIFY-BACKUP-2\n"
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_PAYLOAD_BYTES = MAX_ARCHIVE_BYTES - 4096
 TERMS_COLLECTIONS = {"terms_documents", "terms_acknowledgements"}
-SCHEMA_2_COLLECTIONS = set(BACKUP_COLLECTIONS) - TERMS_COLLECTIONS
+SCHEMA_2_COLLECTIONS = set(BACKUP_COLLECTIONS) - TERMS_COLLECTIONS - {"evaluation_drafts"}
 LEGACY_COLLECTIONS = SCHEMA_2_COLLECTIONS - {"ai_jobs", "notifications"}
 DATE_FIELDS = {
     "terms_documents": ("published_at", "effective_at"),
     "terms_acknowledgements": ("acknowledged_at",),
     "evaluations": ("data_compilazione",),
+    "evaluation_drafts": ("updated_at",),
     "users": ("created_at", "updated_at"),
     "ai_analyses": ("timestamp", "reviewed_at"),
     "ai_jobs": ("created_at", "started_at", "completed_at", "lease_expires_at"),
@@ -143,6 +144,8 @@ def validate_document(document, *, from_database=False):
     collections = document.get("collections")
     if not isinstance(collections, dict):
         invalid("collections deve essere un oggetto.")
+    if schema == 3:
+        collections.setdefault("evaluation_drafts", [])
     expected = {1: LEGACY_COLLECTIONS, 2: SCHEMA_2_COLLECTIONS, 3: set(BACKUP_COLLECTIONS)}[schema]
     if set(collections) != expected:
         invalid("Backup incompleto o collection sconosciute: richiesto l'intero archivio della versione indicata.")
@@ -151,11 +154,12 @@ def validate_document(document, *, from_database=False):
     if schema == 1:
         collections.update(ai_jobs=[], notifications=[])
     if schema < 3:
-        collections.update(terms_documents=[], terms_acknowledgements=[])
+        collections.update(terms_documents=[], terms_acknowledgements=[], evaluation_drafts=[])
 
     identifiers = {name: set() for name in BACKUP_COLLECTIONS}
     required = {
         "patients": ("id",), "evaluations": ("id_valutazione", "id_paziente", "id_scala"),
+        "evaluation_drafts": ("id", "operatore_compilatore", "id_paziente", "id_scala"),
         "scales": ("id",), "users": ("username",), "settings": ("id",),
         "ai_analyses": ("id", "id_paziente"), "ai_jobs": ("id", "username", "status"),
         "notifications": ("id", "username", "message"), "licenses": ("id", "instance_id", "status", "plan"),

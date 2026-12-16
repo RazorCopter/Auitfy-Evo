@@ -23,6 +23,8 @@ import type {
   ClearAuditLogsResponse,
   DashboardStats,
   Evaluation,
+  EvaluationDraft,
+  EvaluationDraftUpsert,
   EvaluationUpdateRequest,
   ExpiryPolicy,
   LicenseServerInfo,
@@ -267,6 +269,29 @@ export const autifyApi = {
       filename ?? fallbackName ?? `valutazione_${evaluationId}.pdf`
     );
   },
+
+  // --- EVALUATION DRAFTS ---
+  getEvaluationDrafts: (params?: { id_paziente?: string; id_scala?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.id_paziente) qs.set("id_paziente", params.id_paziente);
+    if (params?.id_scala) qs.set("id_scala", params.id_scala);
+    const q = qs.toString();
+    return apiRequest<EvaluationDraft[]>(
+      `/api/client/evaluation-drafts${q ? `?${q}` : ""}`
+    );
+  },
+
+  saveEvaluationDraft: (payload: EvaluationDraftUpsert) =>
+    apiRequest<EvaluationDraft>("/api/client/evaluation-drafts", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteEvaluationDraft: (draftId: string) =>
+    apiRequest<void>(
+      `/api/client/evaluation-drafts/${encodeURIComponent(draftId)}`,
+      { method: "DELETE" }
+    ),
 
   // --- AI ANALYSES, JOBS & NOTIFICATIONS ---
   getAiCapabilities: () =>
