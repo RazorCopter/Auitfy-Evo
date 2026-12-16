@@ -29,6 +29,48 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+interface StdDraftSnapshot {
+  draftId?: string | null;
+  updatedAtIso?: string;
+  updatedAtMs: number;
+  compileDate?: string;
+  operatorName?: string;
+  intervieweeName?: string;
+  demographics?: DemographicsData;
+  phase?: "preliminary" | "demographics" | "questions";
+  currentIndex?: number;
+  answers?: Record<string, number>;
+  compositeChecks?: Record<string, boolean[]>;
+  notes?: Record<string, string>;
+}
+
+function formatDraftDateTime(isoOrMs: string | number | undefined): string {
+  const d =
+    typeof isoOrMs === "number" && isoOrMs > 0
+      ? new Date(isoOrMs)
+      : typeof isoOrMs === "string" && isoOrMs
+        ? new Date(isoOrMs)
+        : new Date();
+  if (Number.isNaN(d.getTime())) return "data recente";
+  return d
+    .toLocaleString("it-IT", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+    .replace(",", "");
+}
 
 interface FlatQuestion {
   sectionTitle: string;
@@ -41,6 +83,7 @@ interface StandardWizardViewProps {
   scaleId: string;
   defaultOperator?: string;
   loggedOperator?: string;
+  autoResumeDraft?: boolean;
   onCancel: () => void;
   onCompleted: () => void;
 }
@@ -50,6 +93,7 @@ export function StandardWizardView({
   scaleId,
   defaultOperator = "",
   loggedOperator = "",
+  autoResumeDraft = false,
   onCancel,
   onCompleted,
 }: StandardWizardViewProps) {
@@ -82,6 +126,7 @@ export function StandardWizardView({
   const [draftId, setDraftId] = useState<string | null>(null);
   const [draftStatus, setDraftStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [draftRestored, setDraftRestored] = useState(false);
+  const [pendingDraft, setPendingDraft] = useState<StdDraftSnapshot | null>(null);
   const hydratedRef = useRef(false);
 
   const prefersReduced = useReducedMotion();
@@ -154,6 +199,25 @@ export function StandardWizardView({
       ? Math.round((answeredCount / flatQuestions.length) * 100)
       : 0;
 
+  const applyDraftSnapshot = useCallback(
+    (chosen: StdDraftSnapshot) => {
+      if (chosen.compileDate) setCompileDate(chosen.compileDate);
+      if (chosen.operatorName) setOperatorName(chosen.operatorName);
+      if (chosen.intervieweeName !== undefined) setIntervieweeName(chosen.intervieweeName);
+      if (chosen.demographics) setDemographics(chosen.demographics);
+      if (chosen.answers) setAnswers(chosen.answers);
+      if (chosen.compositeChecks) setCompositeChecks(chosen.compositeChecks);
+      if (chosen.notes) setNotes(chosen.notes);
+      if (chosen.phase) setPhase(chosen.phase);
+      if (typeof chosen.currentIndex === "number" && flatQuestions.length > 0) {
+        setCurrentIndex(Math.max(0, Math.min(flatQuestions.length - 1, chosen.currentIndex)));
+      }
+      setDraftStatus("saved");
+      setDraftRestored(true);
+    },
+    [flatQuestions.length]
+  );
+
   // Ripristino bozza (Server + localStorage, scegliendo la più recente) al caricamento scala
   useEffect(() => {
     if (!scale || hydratedRef.current) return;
@@ -161,19 +225,6 @@ export function StandardWizardView({
     let active = true;
 
     const restore = async () => {
-      interface StdDraftSnapshot {
-        updatedAtMs: number;
-        compileDate?: string;
-        operatorName?: string;
-        intervieweeName?: string;
-        demographics?: DemographicsData;
-        phase?: "preliminary" | "demographics" | "questions";
-        currentIndex?: number;
-        answers?: Record<string, number>;
-        compositeChecks?: Record<string, boolean[]>;
-        notes?: Record<string, string>;
-      }
-
       let localSnap: StdDraftSnapshot | null = null;
       try {
         const raw = window.localStorage.getItem(draftKey);
@@ -181,6 +232,7 @@ export function StandardWizardView({
           const parsed = JSON.parse(raw) as StdDraftSnapshot & { updated_at?: string };
           localSnap = {
             ...parsed,
+            updatedAtIso: parsed.updated_at,
             updatedAtMs: parsed.updated_at ? Date.parse(parsed.updated_at) || 0 : 0,
           };
         }
@@ -199,6 +251,8 @@ export function StandardWizardView({
           setDraftId(srv.id);
           const p = (srv.payload ?? {}) as Record<string, unknown>;
           serverSnap = {
+            draftId: srv.id,
+            updatedAtIso: srv.updated_at,
             updatedAtMs: Date.parse(srv.updated_at) || 0,
             compileDate: srv.data_compilazione ?? undefined,
             operatorName: srv.nome_operatore || undefined,
@@ -232,27 +286,19 @@ export function StandardWizardView({
         (chosen.phase && chosen.phase !== "preliminary");
       if (!hasData) return;
 
-      if (chosen.compileDate) setCompileDate(chosen.compileDate);
-      if (chosen.operatorName) setOperatorName(chosen.operatorName);
-      if (chosen.intervieweeName !== undefined) setIntervieweeName(chosen.intervieweeName);
-      if (chosen.demographics) setDemographics(chosen.demographics);
-      if (chosen.answers) setAnswers(chosen.answers);
-      if (chosen.compositeChecks) setCompositeChecks(chosen.compositeChecks);
-      if (chosen.notes) setNotes(chosen.notes);
-      if (chosen.phase) setPhase(chosen.phase);
-      if (typeof chosen.currentIndex === "number" && flatQuestions.length > 0) {
-        setCurrentIndex(Math.max(0, Math.min(flatQuestions.length - 1, chosen.currentIndex)));
+      if (autoResumeDraft) {
+        applyDraftSnapshot(chosen);
+        toast.info("Bozza precedente ripristinata automaticamente.");
+      } else {
+        setPendingDraft(chosen);
       }
-      setDraftStatus("saved");
-      setDraftRestored(true);
-      toast.info("Bozza precedente ripristinata automaticamente.");
     };
 
     restore();
     return () => {
       active = false;
     };
-  }, [scale, draftKey, patient.id, scaleId, flatQuestions.length]);
+  }, [scale, draftKey, patient.id, scaleId, autoResumeDraft, applyDraftSnapshot]);
 
   const buildDraftPayload = useCallback(
     () => ({
@@ -292,7 +338,7 @@ export function StandardWizardView({
 
   // Salvataggio automatico locale + debounced sul server
   useEffect(() => {
-    if (!scale) return;
+    if (!scale || pendingDraft) return;
     const hasProgress =
       Object.keys(answers).length > 0 ||
       Object.keys(notes).length > 0 ||
@@ -344,8 +390,37 @@ export function StandardWizardView({
     answers,
     compositeChecks,
     notes,
+    pendingDraft,
     buildDraftPayload,
   ]);
+
+  const handleAcceptPendingDraft = () => {
+    if (!pendingDraft) return;
+    applyDraftSnapshot(pendingDraft);
+    setPendingDraft(null);
+    toast.info("Compilazione ripresa dal punto salvato.");
+  };
+
+  const handleDiscardPendingDraft = async () => {
+    const targetDraftId = pendingDraft?.draftId ?? draftId;
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      // ignore
+    }
+    if (targetDraftId) {
+      try {
+        await autifyApi.deleteEvaluationDraft(targetDraftId);
+      } catch {
+        // ignore if already deleted
+      }
+    }
+    setDraftId(null);
+    setDraftStatus("idle");
+    setDraftRestored(false);
+    setPendingDraft(null);
+    toast.success("Compilazione parziale eliminata. Puoi iniziare da zero.");
+  };
 
   const handleSaveDraftAndExit = async () => {
     setDraftStatus("saving");
@@ -941,6 +1016,50 @@ export function StandardWizardView({
           </div>
         </div>
       )}
+
+      {/* Popup conferma ripresa / eliminazione compilazione parziale */}
+      <Dialog open={Boolean(pendingDraft)}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <BookmarkCheck className="h-5 w-5 text-primary" />
+              Compilazione parziale trovata
+            </DialogTitle>
+            <DialogDescription className="pt-1 leading-relaxed">
+              Vuoi continuare la compilazione del{" "}
+              <strong className="text-foreground">
+                {formatDraftDateTime(
+                  pendingDraft?.updatedAtIso ?? pendingDraft?.updatedAtMs
+                )}
+              </strong>
+              ?
+              <span className="mt-1.5 block text-xs text-muted-foreground">
+                Risposte salvate:{" "}
+                <strong>{Object.keys(pendingDraft?.answers ?? {}).length}</strong> su{" "}
+                <strong>{flatQuestions.length}</strong>. Se scegli &quot;NO&quot;, la
+                compilazione parziale verrà eliminata.
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleDiscardPendingDraft}
+              className="rounded-xl font-bold text-red-600 border-red-200 hover:bg-red-50 dark:border-red-500/40 dark:hover:bg-red-950/30"
+            >
+              NO, elimina bozza
+            </Button>
+            <Button
+              type="button"
+              onClick={handleAcceptPendingDraft}
+              className="rounded-xl font-bold"
+            >
+              SÌ, continua
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

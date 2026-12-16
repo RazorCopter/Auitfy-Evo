@@ -50,6 +50,7 @@ export function CompileView({
   const [activeWizard, setActiveWizard] = useState<"none" | "standard" | "sis">(
     "none"
   );
+  const [resumeFromDraftCard, setResumeFromDraftCard] = useState(false);
   const [slothSettled, setSlothSettled] = useState(false);
 
   const loadDrafts = useCallback(async () => {
@@ -81,6 +82,7 @@ export function CompileView({
     setSelectedPatient(fallbackPatient);
     setSelectedScaleId(draft.id_scala);
     const sc = scales.find((s) => s.id === draft.id_scala);
+    setResumeFromDraftCard(true);
     setActiveWizard(
       draft.scale_kind === "sis" || isSisScale(sc) ? "sis" : "standard"
     );
@@ -171,8 +173,13 @@ export function CompileView({
         scaleId={selectedScaleId}
         defaultOperator={selectedPatient.operatore_referente || defaultOperator}
         loggedOperator={defaultOperator}
-        onCancel={() => setActiveWizard("none")}
+        autoResumeDraft={resumeFromDraftCard}
+        onCancel={() => {
+          setResumeFromDraftCard(false);
+          setActiveWizard("none");
+        }}
         onCompleted={() => {
+          setResumeFromDraftCard(false);
           setActiveWizard("none");
           onCompleted?.();
         }}
@@ -187,8 +194,13 @@ export function CompileView({
         scaleId={selectedScaleId}
         defaultOperator={selectedPatient.operatore_referente || defaultOperator}
         loggedOperator={defaultOperator}
-        onCancel={() => setActiveWizard("none")}
+        autoResumeDraft={resumeFromDraftCard}
+        onCancel={() => {
+          setResumeFromDraftCard(false);
+          setActiveWizard("none");
+        }}
         onCompleted={() => {
+          setResumeFromDraftCard(false);
           setActiveWizard("none");
           onCompleted?.();
         }}
@@ -363,9 +375,10 @@ export function CompileView({
 
             <Button
               disabled={!selectedPatient || !selectedScaleId}
-              onClick={() =>
-                setActiveWizard(isSisScale(selectedScale) ? "sis" : "standard")
-              }
+              onClick={() => {
+                setResumeFromDraftCard(false);
+                setActiveWizard(isSisScale(selectedScale) ? "sis" : "standard");
+              }}
               className="mt-2 h-11 w-full gap-2 rounded-xl font-bold"
             >
               Inizia Compilazione

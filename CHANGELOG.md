@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.16.1] - 2026-12-16 (Autify-Evo — Popup Conferma Ripresa / Scarto Bozza Compilazione)
+
+### Added
+- **Popup conferma ripresa compilazione (`StandardWizardView.tsx`, `SisWizardView.tsx`, `CompileView.tsx`):** quando si avvia la compilazione di una scala per cui esiste già una bozza salvata (anche dal giorno precedente), un popup chiede: *"Vuoi continuare la compilazione del gg/mm/aaaa hh:mm?"* con i pulsanti **`SÌ, continua`** (riprende dal punto interrotto) e **`NO, elimina bozza`** (cancella la compilazione parziale da `localStorage` e server e riparte da zero). Se invece si clicca direttamente **`Riprendi`** dal pannello *Bozze in corso*, la ripresa resta immediata senza ulteriore popup.
+
 ## [5.16.0] - 2026-12-16 (Autify-Evo — Stato Bozza Persistente per Tutte le Scale)
 
 ### Added & Enhanced

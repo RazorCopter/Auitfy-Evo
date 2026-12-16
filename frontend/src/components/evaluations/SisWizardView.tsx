@@ -23,12 +23,61 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+interface SisDraftSnapshot {
+  draftId?: string | null;
+  updatedAtIso?: string;
+  updatedAtMs: number;
+  fdtAnswers?: Record<string, Partial<SISItemResponse>>;
+  sez3Answers?: Record<string, number>;
+  sez3Confirmed?: boolean;
+  macroStep?: number;
+  activeSubscaleIdx?: number;
+  compileDate?: string;
+  operatorName?: string;
+  intervieweeName?: string;
+  livelloAssistenza?: string;
+  livelloDipendenza?: string;
+  inf1Nome?: string;
+  inf1Relazione?: string;
+  inf2Enabled?: boolean;
+  inf2Nome?: string;
+  inf2Relazione?: string;
+}
+
+function formatSisDraftDateTime(isoOrMs: string | number | undefined): string {
+  const d =
+    typeof isoOrMs === "number" && isoOrMs > 0
+      ? new Date(isoOrMs)
+      : typeof isoOrMs === "string" && isoOrMs
+        ? new Date(isoOrMs)
+        : new Date();
+  if (Number.isNaN(d.getTime())) return "data recente";
+  return d
+    .toLocaleString("it-IT", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+    .replace(",", "");
+}
 
 interface SisWizardViewProps {
   patient: Patient;
   scaleId: string;
   defaultOperator?: string;
   loggedOperator?: string;
+  autoResumeDraft?: boolean;
   onCancel: () => void;
   onCompleted: () => void;
 }
@@ -105,6 +154,7 @@ export function SisWizardView({
   scaleId,
   defaultOperator = "",
   loggedOperator = "",
+  autoResumeDraft = false,
   onCancel,
   onCompleted,
 }: SisWizardViewProps) {
@@ -117,6 +167,7 @@ export function SisWizardView({
   const [draftId, setDraftId] = useState<string | null>(null);
   const [draftStatus, setDraftStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [draftRestored, setDraftRestored] = useState(false);
+  const [pendingDraft, setPendingDraft] = useState<SisDraftSnapshot | null>(null);
   const hydratedRef = useRef(false);
 
   const draftKey = `autify_sis_draft_${patient.id}_${scaleId}`;
@@ -140,6 +191,30 @@ export function SisWizardView({
   const [sez3Answers, setSez3Answers] = useState<Record<string, number>>({});
   const [sez3Confirmed, setSez3Confirmed] = useState(false);
 
+  const applySisDraftSnapshot = useCallback((chosen: SisDraftSnapshot) => {
+    if (chosen.fdtAnswers) setFdtAnswers(chosen.fdtAnswers);
+    if (chosen.sez3Answers) setSez3Answers(chosen.sez3Answers);
+    if (typeof chosen.sez3Confirmed === "boolean") setSez3Confirmed(chosen.sez3Confirmed);
+    if (typeof chosen.macroStep === "number") {
+      setMacroStep(Math.max(0, Math.min(MACRO_STEPS.length - 1, chosen.macroStep)));
+    }
+    if (typeof chosen.activeSubscaleIdx === "number") {
+      setActiveSubscaleIdx(Math.max(0, chosen.activeSubscaleIdx));
+    }
+    if (chosen.compileDate) setCompileDate(chosen.compileDate);
+    if (chosen.operatorName) setOperatorName(chosen.operatorName);
+    if (chosen.intervieweeName) setIntervieweeName(chosen.intervieweeName);
+    if (chosen.livelloAssistenza) setLivelloAssistenza(chosen.livelloAssistenza);
+    if (chosen.livelloDipendenza) setLivelloDipendenza(chosen.livelloDipendenza);
+    if (chosen.inf1Nome) setInf1Nome(chosen.inf1Nome);
+    if (chosen.inf1Relazione) setInf1Relazione(chosen.inf1Relazione);
+    if (typeof chosen.inf2Enabled === "boolean") setInf2Enabled(chosen.inf2Enabled);
+    if (chosen.inf2Nome) setInf2Nome(chosen.inf2Nome);
+    if (chosen.inf2Relazione) setInf2Relazione(chosen.inf2Relazione);
+    setDraftStatus("saved");
+    setDraftRestored(true);
+  }, []);
+
   // Ripristino automatico eventuale bozza (Server + localStorage, scegliendo la più recente)
   useEffect(() => {
     if (!scale || hydratedRef.current) return;
@@ -147,25 +222,6 @@ export function SisWizardView({
     let active = true;
 
     const restore = async () => {
-      interface SisDraftSnapshot {
-        updatedAtMs: number;
-        fdtAnswers?: Record<string, Partial<SISItemResponse>>;
-        sez3Answers?: Record<string, number>;
-        sez3Confirmed?: boolean;
-        macroStep?: number;
-        activeSubscaleIdx?: number;
-        compileDate?: string;
-        operatorName?: string;
-        intervieweeName?: string;
-        livelloAssistenza?: string;
-        livelloDipendenza?: string;
-        inf1Nome?: string;
-        inf1Relazione?: string;
-        inf2Enabled?: boolean;
-        inf2Nome?: string;
-        inf2Relazione?: string;
-      }
-
       let localSnap: SisDraftSnapshot | null = null;
       try {
         const raw = window.localStorage.getItem(draftKey);
@@ -173,6 +229,7 @@ export function SisWizardView({
           const parsed = JSON.parse(raw) as SisDraftSnapshot & { updated_at?: string };
           localSnap = {
             ...parsed,
+            updatedAtIso: parsed.updated_at,
             updatedAtMs: parsed.updated_at ? Date.parse(parsed.updated_at) || 0 : 0,
           };
         }
@@ -194,6 +251,8 @@ export function SisWizardView({
           const inf1 = (dem.informatore_1 ?? {}) as Record<string, unknown>;
           const inf2 = (dem.informatore_2 ?? {}) as Record<string, unknown>;
           serverSnap = {
+            draftId: srv.id,
+            updatedAtIso: srv.updated_at,
             updatedAtMs: Date.parse(srv.updated_at) || 0,
             fdtAnswers:
               (p.fdtAnswers as Record<string, Partial<SISItemResponse>> | undefined) ??
@@ -240,35 +299,19 @@ export function SisWizardView({
         (chosen.sez3Answers && Object.keys(chosen.sez3Answers).length > 0);
       if (!hasAnswers) return;
 
-      if (chosen.fdtAnswers) setFdtAnswers(chosen.fdtAnswers);
-      if (chosen.sez3Answers) setSez3Answers(chosen.sez3Answers);
-      if (typeof chosen.sez3Confirmed === "boolean") setSez3Confirmed(chosen.sez3Confirmed);
-      if (typeof chosen.macroStep === "number") {
-        setMacroStep(Math.max(0, Math.min(MACRO_STEPS.length - 1, chosen.macroStep)));
+      if (autoResumeDraft) {
+        applySisDraftSnapshot(chosen);
+        toast.info("Bozza SIS precedente ripristinata automaticamente.");
+      } else {
+        setPendingDraft(chosen);
       }
-      if (typeof chosen.activeSubscaleIdx === "number") {
-        setActiveSubscaleIdx(Math.max(0, chosen.activeSubscaleIdx));
-      }
-      if (chosen.compileDate) setCompileDate(chosen.compileDate);
-      if (chosen.operatorName) setOperatorName(chosen.operatorName);
-      if (chosen.intervieweeName) setIntervieweeName(chosen.intervieweeName);
-      if (chosen.livelloAssistenza) setLivelloAssistenza(chosen.livelloAssistenza);
-      if (chosen.livelloDipendenza) setLivelloDipendenza(chosen.livelloDipendenza);
-      if (chosen.inf1Nome) setInf1Nome(chosen.inf1Nome);
-      if (chosen.inf1Relazione) setInf1Relazione(chosen.inf1Relazione);
-      if (typeof chosen.inf2Enabled === "boolean") setInf2Enabled(chosen.inf2Enabled);
-      if (chosen.inf2Nome) setInf2Nome(chosen.inf2Nome);
-      if (chosen.inf2Relazione) setInf2Relazione(chosen.inf2Relazione);
-      setDraftStatus("saved");
-      setDraftRestored(true);
-      toast.info("Bozza SIS precedente ripristinata automaticamente.");
     };
 
     restore();
     return () => {
       active = false;
     };
-  }, [scale, draftKey, patient.id, scaleId]);
+  }, [scale, draftKey, patient.id, scaleId, autoResumeDraft, applySisDraftSnapshot]);
 
   useEffect(() => {
     if (Object.keys(fdtAnswers).length === 0 && Object.keys(sez3Answers).length === 0) {
@@ -430,7 +473,7 @@ export function SisWizardView({
 
   // Salvataggio automatico bozza locale + debounced sul server
   useEffect(() => {
-    if (!scale) return;
+    if (!scale || pendingDraft) return;
     if (
       Object.keys(fdtAnswers).length === 0 &&
       Object.keys(sez3Answers).length === 0
@@ -494,8 +537,37 @@ export function SisWizardView({
     inf2Enabled,
     inf2Nome,
     inf2Relazione,
+    pendingDraft,
     buildSisDraftPayload,
   ]);
+
+  const handleAcceptPendingDraft = () => {
+    if (!pendingDraft) return;
+    applySisDraftSnapshot(pendingDraft);
+    setPendingDraft(null);
+    toast.info("Compilazione SIS ripresa dal punto salvato.");
+  };
+
+  const handleDiscardPendingDraft = async () => {
+    const targetDraftId = pendingDraft?.draftId ?? draftId;
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      // ignore
+    }
+    if (targetDraftId) {
+      try {
+        await autifyApi.deleteEvaluationDraft(targetDraftId);
+      } catch {
+        // ignore if already deleted
+      }
+    }
+    setDraftId(null);
+    setDraftStatus("idle");
+    setDraftRestored(false);
+    setPendingDraft(null);
+    toast.success("Compilazione parziale eliminata. Puoi iniziare da zero.");
+  };
 
   const handleSaveDraftAndExit = async () => {
     setDraftStatus("saving");
@@ -1373,6 +1445,53 @@ export function SisWizardView({
           )}
         </div>
       </div>
+
+      {/* Popup conferma ripresa / eliminazione compilazione parziale SIS */}
+      <Dialog open={Boolean(pendingDraft)}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <BookmarkCheck className="h-5 w-5 text-primary" />
+              Compilazione parziale trovata
+            </DialogTitle>
+            <DialogDescription className="pt-1 leading-relaxed">
+              Vuoi continuare la compilazione del{" "}
+              <strong className="text-foreground">
+                {formatSisDraftDateTime(
+                  pendingDraft?.updatedAtIso ?? pendingDraft?.updatedAtMs
+                )}
+              </strong>
+              ?
+              <span className="mt-1.5 block text-xs text-muted-foreground">
+                Item salvati:{" "}
+                <strong>
+                  {Object.keys(pendingDraft?.fdtAnswers ?? {}).length +
+                    Object.keys(pendingDraft?.sez3Answers ?? {}).length}
+                </strong>{" "}
+                su <strong>{totalItems}</strong>. Se scegli &quot;NO&quot;, la
+                compilazione parziale verrà eliminata.
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleDiscardPendingDraft}
+              className="rounded-xl font-bold text-red-600 border-red-200 hover:bg-red-50 dark:border-red-500/40 dark:hover:bg-red-950/30"
+            >
+              NO, elimina bozza
+            </Button>
+            <Button
+              type="button"
+              onClick={handleAcceptPendingDraft}
+              className="rounded-xl font-bold"
+            >
+              SÌ, continua
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
