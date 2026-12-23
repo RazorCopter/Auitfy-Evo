@@ -152,10 +152,57 @@ def test_encrypted_ai_key_mismatch_rejected(archive, monkeypatch):
     assert "Chiave IA" in caught.value.detail
 
 
+def _evaluations_with_snapshot(archive, count):
+    snapshot = {**archive["collections"]["scales"][0], "nota": "z" * 40_000}
+    snapshot.pop("_id", None)
+    source = archive["collections"]["evaluations"][0]
+    archive["collections"]["evaluations"] = [
+        {**source, "_id": ObjectId(), "id_valutazione": f"ev_{i}", "snapshot_scala": copy.deepcopy(snapshot)}
+        for i in range(1, count + 1)]
+
+
+def test_repeated_scales_are_stored_once_and_restored_everywhere(archive):
+    _evaluations_with_snapshot(archive, 200)
+    payload = backup.encode_document(backup.pack_document(archive))
+    assert len(payload) < 200_000 < len(backup.encode_document(archive))
+    assert backup.decode_document(backup.decrypt_backup(backup.encrypt_backup(payload))) == archive
+
+
+def test_missing_repeated_scale_is_rejected(archive):
+    _evaluations_with_snapshot(archive, 1)
+    packed = backup.pack_document(archive)
+    packed["scale_snapshots"] = {}
+    with pytest.raises(HTTPException) as caught:
+        backup.decode_document(backup.encode_document(packed))
+    assert caught.value.status_code == 422
+
+
+def test_format_2_archives_remain_readable(archive):
+    key = backup._key(os.environ["BACKUP_ENCRYPTION_KEY"])
+    header = backup.MAGIC_2 + backup._key_id(key).encode("ascii")
+    nonce = b"n" * 12
+    data = header + nonce + AESGCM(key).encrypt(nonce, backup.encode_document(archive), header)
+    assert backup.decode_document(backup.decrypt_backup(data)) == archive
+
+
+def test_decompression_stops_at_limit(monkeypatch, archive):
+    data = backup.encrypt_backup(b"x" * 10_000)
+    monkeypatch.setattr(backup, "MAX_PAYLOAD_BYTES", 1_000)
+    with pytest.raises(HTTPException) as caught:
+        backup.decrypt_backup(data)
+    assert caught.value.status_code == 413
+
+
+def test_educator_accounts_are_valid_in_backup(archive):
+    archive["collections"]["users"].append({**archive["collections"]["users"][0], "_id": ObjectId(),
+                                            "username": "educatore_1", "role": "educatore"})
+    assert backup.validate_document(archive)["collections"]["users"][1]["role"] == "educatore"
+
+
 def test_size_limits_are_symmetric(archive, monkeypatch):
     monkeypatch.setattr(backup, "MAX_ARCHIVE_BYTES", 100)
     with pytest.raises(HTTPException) as caught:
-        backup.encrypt_backup(b"x" * 100)
+        backup.encrypt_backup(os.urandom(100))
     assert caught.value.status_code == 413
     monkeypatch.setattr(backup, "MAX_PAYLOAD_BYTES", 100)
     with pytest.raises(HTTPException) as caught:
@@ -347,8 +394,8 @@ def test_c1_23_backup_endpoint_rbac():
 
 
 def test_c1_12_payload_size_limit_rejection():
-    """C1-12: Payload larger than 64 MiB is rejected with 413."""
-    oversized = b"x" * (64 * 1024 * 1024 + 1)
+    """C1-12: Payload larger than the decompressed limit is rejected with 413."""
+    oversized = b"x" * (backup.MAX_PAYLOAD_BYTES + 1)
     with pytest.raises(HTTPException) as exc:
         backup.decode_document(oversized)
     assert exc.value.status_code == 413

@@ -1,4 +1,6 @@
-"""Test unitari per il motore di calcolo SIS."""
+"""Test unitari per il motore di calcolo SIS (valori delle Appendici 6.2 e 6.3)."""
+from pathlib import Path
+
 from app.analytics import (
     calcola_punteggi_sis,
     _calcola_grezzo_item_sis,
@@ -22,19 +24,19 @@ def test_grezzo_item_a3_fmax():
 
 def test_lookup_dominio_a():
     std, perc = _lookup_sis_standard_percentile(45, "A")
-    assert std == 11 and perc == 63, f"Expected (11, 63) got ({std}, {perc})"
+    assert std == 9 and perc == 37, f"Expected (9, 37) got ({std}, {perc})"
     print(f"OK Test 3: A grezzo=45 -> std={std}, perc={perc}")
 
 
 def test_lookup_dominio_d_zero():
     std, perc = _lookup_sis_standard_percentile(0, "D")
-    assert std == 6 and perc == 9
+    assert std == 4 and perc == 2
     print(f"OK Test 4: D grezzo=0 -> std={std}, perc={perc}")
 
 
 def test_indice_sis_59():
     indice, perc = _lookup_indice_sis(59)
-    assert indice == 100 and perc == 50
+    assert indice == 99 and perc == 47
     print(f"OK Test 5: somma=59 -> indice={indice}, perc={perc}")
 
 
@@ -100,28 +102,28 @@ def test_calcola_punteggi_sis_completo():
         risposte.append({"codice_domanda": f"BC{i}", "punteggio": 1 if i <= 3 else 0})
 
     import json
-    with open("scale/Scala_SIS.json", "r", encoding="utf-8") as f:
+    with open(Path(__file__).resolve().parents[1] / "scale/Scala_SIS.json", "r", encoding="utf-8") as f:
         sis_scale = json.load(f)["scala"]
     result = calcola_punteggi_sis(risposte, sis_scale)
     if not result.get("domini"):
         print("DEBUG RESULT:", result)
 
-    # Verifica dominio A: grezzo=48 → std=12, perc=75
+    # Verifica dominio A: grezzo=48 → std=10, perc=50
     dom_a = result["domini"][0]
     assert dom_a["codice"] == "A"
     assert dom_a["punteggio_grezzo"] == 48, f"A grezzo: {dom_a['punteggio_grezzo']}"
-    assert dom_a["punteggio_standard"] == 12, f"A std: {dom_a['punteggio_standard']}"
-    assert dom_a["percentile"] == 75, f"A perc: {dom_a['percentile']}"
+    assert dom_a["punteggio_standard"] == 10, f"A std: {dom_a['punteggio_standard']}"
+    assert dom_a["percentile"] == 50, f"A perc: {dom_a['percentile']}"
 
-    # Verifica dominio B: grezzo=8*3=24 → std=7, perc=16
+    # Verifica dominio B: grezzo=8*3=24 → std=5, perc=5
     dom_b = result["domini"][1]
     assert dom_b["punteggio_grezzo"] == 24
-    assert dom_b["punteggio_standard"] == 7
+    assert dom_b["punteggio_standard"] == 5
 
-    # Verifica dominio C: grezzo=9*3=27 → std=11, perc=63
+    # Verifica dominio C: grezzo=9*3=27 → std=7, perc=16
     dom_c = result["domini"][2]
     assert dom_c["punteggio_grezzo"] == 27
-    assert dom_c["punteggio_standard"] == 11
+    assert dom_c["punteggio_standard"] == 7
 
     # Verifica somma standard, indice, classificazione
     assert result["somma_punteggi_standard"] is not None

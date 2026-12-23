@@ -13,6 +13,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { toast } from "sonner";
+import { sisMaxScore } from "@/lib/sis-limits";
 import { autifyApi, ApiError } from "@/lib/api";
 import type {
   AggregatedEvaluation,
@@ -209,6 +210,11 @@ function renderScoreValue(codice: string, score: unknown) {
   );
 }
 
+/** I manuali indicano gli estremi come "<1" e ">99": per i grafici serve un numero. */
+function percentileNumber(value: number | string | null | undefined): number {
+  return Number(String(value).replace(/[<>]/, ""));
+}
+
 export function EvaluationDetailView({
   patient,
   scale,
@@ -373,7 +379,7 @@ export function EvaluationDetailView({
         d.punteggio_standard != null ? Number(d.punteggio_standard) : null;
       const percScore =
         (d.percentile_dominio ?? d.percentile) != null
-          ? Number(d.percentile_dominio ?? d.percentile)
+          ? percentileNumber(d.percentile_dominio ?? d.percentile)
           : null;
 
       // Calcola il valore normalizzato 0..100 per il grafico Radar
@@ -533,6 +539,13 @@ export function EvaluationDetailView({
         </div>
       )}
 
+      {analysis?.avviso_punteggi && (
+        <div className="autify-surface-card flex items-start gap-3 border-amber-300/90 bg-amber-50/85 p-4 text-xs font-medium text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <p>{analysis.avviso_punteggi}</p>
+        </div>
+      )}
+
       {/* Indici di sintesi & Grafici Bklit */}
       {analysis && analysis.domini.length > 0 && (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -580,6 +593,18 @@ export function EvaluationDetailView({
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               {analysis.indice_qv != null && (
                 <Badge variant="default">Indice QdV: {analysis.indice_qv}</Badge>
+              )}
+              {analysis.totali_pos && (
+                <>
+                  <Badge variant="default">
+                    Punteggio totale: {analysis.totali_pos.punteggio} / {analysis.totali_pos.massimo}
+                  </Badge>
+                  {analysis.totali_pos.fattori.map((f) => (
+                    <Badge key={f.nome} variant="outline">
+                      {f.nome}: {f.punteggio} / {f.massimo}
+                    </Badge>
+                  ))}
+                </>
               )}
               {analysis.fascia_qv && (
                 <Badge variant="secondary">{analysis.fascia_qv}</Badge>
@@ -752,15 +777,13 @@ export function EvaluationDetailView({
                 <div className="flex flex-wrap gap-2">
                   {analysis.alert_medico && (
                     <Badge variant="destructive">
-                      Alert Sez. 3 Fisica ({analysis.dettaglio_medico?.totale ?? 0}{" "}
-                      segnalazioni)
+                      Alert Sez. 3 Fisica (totale {analysis.dettaglio_medico?.totale ?? 0})
                     </Badge>
                   )}
                   {analysis.alert_comportamentale && (
                     <Badge variant="destructive">
-                      Alert Sez. 3 Comportamentale (
-                      {analysis.dettaglio_comportamentale?.totale ?? 0}{" "}
-                      segnalazioni)
+                      Alert Sez. 3 Comportamentale (totale{" "}
+                      {analysis.dettaglio_comportamentale?.totale ?? 0})
                     </Badge>
                   )}
                 </div>
@@ -910,8 +933,7 @@ export function EvaluationDetailView({
                     <div className="flex items-center gap-1 shrink-0">
                       {(["F", "D", "T"] as const).map((dim) => {
                         const obj = ans.punteggio as Record<string, number>;
-                        const maxVal =
-                          ans.codice_domanda === "A3" && dim === "F" ? 3 : 4;
+                        const maxVal = sisMaxScore(ans.codice_domanda, dim);
                         return (
                           <Input
                             key={dim}

@@ -1,5 +1,7 @@
 "use client";
 
+import { ROLE_LABELS } from "@/lib/auth/session";
+import type { UserRole } from "@/lib/types";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,7 +76,7 @@ export function TermsAdminPanel() {
                   {registry.operators.map((row) => (
                     <tr key={row.username} className="border-t">
                       <td className="px-3 py-2 font-medium">{row.username}</td>
-                      <td className="px-3 py-2">{row.role === "admin" ? "Amministratore" : "Viewer"}</td>
+                      <td className="px-3 py-2">{ROLE_LABELS[row.role as UserRole] ?? row.role}</td>
                       <td className="px-3 py-2">{row.terms_version ?? "—"}</td>
                       <td className="px-3 py-2">{row.acknowledged_at ? termsDate(row.acknowledged_at, true) : "—"}</td>
                       <td className="px-3 py-2">{row.current_confirmed ? "Confermata" : "Da confermare"}</td>

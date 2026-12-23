@@ -8,6 +8,34 @@ from .database import database
 from .transactions import atomic
 
 
+# Massimi del modulo SIS ufficiale diversi da 4 (F frequenza, D durata).
+# Stessa tabella in frontend/src/lib/evaluations/sis-limits.ts.
+SIS_ITEM_LIMITS = {
+    **{item: {"F": 3} for item in (
+        "A3", "A7", "B1", "B2", "B3", "B4", "B5", "C1", "C9",
+        "D1", "D2", "D3", "D4", "D5", "D6", "D8", "F1", "F2", "F4", "P1", "P8")},
+    "A5": {"D": 2},
+    "C2": {"F": 3, "D": 3},
+    "D7": {"F": 2},
+    "E3": {"D": 2},
+}
+SIS_DIMENSIONS = {"F": "frequenza", "D": "durata", "T": "tipo di sostegno"}
+
+
+def sis_answers_over_limit(answers):
+    """Descrive le risposte F/D/T oltre il massimo previsto dal modulo SIS."""
+    found = []
+    for answer in answers:
+        score = answer.get("punteggio")
+        if not isinstance(score, dict):
+            continue
+        ident = answer["codice_domanda"]
+        for dimension, maximum in SIS_ITEM_LIMITS.get(ident, {}).items():
+            if score.get(dimension, 0) > maximum:
+                found.append(f"{ident}, {SIS_DIMENSIONS[dimension]} massimo {maximum}")
+    return found
+
+
 def scale_snapshot(scale, provenance="original"):
     result = copy.deepcopy(scale)
     result.pop("_id", None)
@@ -147,6 +175,18 @@ def require_answers(answers, scale):
         return validate_answers(answers, scale)
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+def require_new_answers(answers, scale):
+    """Come require_answers, più i massimi del modulo SIS.
+
+    Solo per risposte nuove o modificate: quelle salvate prima di questi limiti restano leggibili.
+    """
+    normalized = require_answers(answers, scale)
+    over_limit = sis_answers_over_limit(normalized)
+    if over_limit:
+        raise HTTPException(422, "Punteggio oltre il massimo del modulo SIS: " + "; ".join(over_limit))
+    return normalized
 
 
 async def resolve_scale(evaluation):

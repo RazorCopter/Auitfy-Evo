@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
+import { ROLE_LABELS } from "@/lib/auth/session";
 import type {
   AIProtocol,
   AIProvider,
@@ -300,11 +301,11 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
     }
   };
 
-  const handleToggleUserRole = async (u: UserResponse) => {
-    const nextRole: UserRole = u.role === "admin" ? "viewer" : "admin";
+  const handleUserRole = async (u: UserResponse, nextRole: UserRole) => {
+    if (nextRole === u.role) return;
     try {
       await autifyApi.updateUser(u.username, { role: nextRole });
-      toast.success(`Ruolo di ${u.username} aggiornato a ${nextRole}.`);
+      toast.success(`Ruolo di ${u.username} aggiornato a ${ROLE_LABELS[nextRole]}.`);
       await loadAll();
     } catch (err) {
       toast.error(
@@ -1110,7 +1111,8 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
                     onChange={(e) => setNewRole(e.target.value as UserRole)}
                     className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm"
                   >
-                    <option value="viewer">Viewer (Sola lettura)</option>
+                    <option value="viewer">Viewer (sola lettura)</option>
+                    <option value="educatore">Educatore (compila le valutazioni)</option>
                     <option value="admin">Amministratore</option>
                   </select>
                   <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
@@ -1153,21 +1155,25 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
                         </p>
                         <div className="flex gap-1.5 mt-1">
                           <Badge variant={u.role === "admin" ? "default" : "secondary"}>
-                            {u.role}
+                            {ROLE_LABELS[u.role] ?? u.role}
                           </Badge>
                           {u.ai_enabled && <Badge variant="outline">IA</Badge>}
                         </div>
                       </div>
                       {!u.is_default && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleToggleUserRole(u)}
-                            className="h-8 rounded-lg text-xs"
+                          <select
+                            aria-label={`Ruolo di ${u.username}`}
+                            value={u.role}
+                            onChange={(e) => handleUserRole(u, e.target.value as UserRole)}
+                            className="h-8 rounded-lg border border-input bg-card px-2 text-xs font-semibold"
                           >
-                            {u.role === "admin" ? "Rendi Viewer" : "Rendi Admin"}
-                          </Button>
+                            {Object.entries(ROLE_LABELS).map(([role, label]) => (
+                              <option key={role} value={role}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
                           <Button
                             size="sm"
                             variant="outline"
@@ -1214,8 +1220,8 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
                   Backup &amp; Ripristino Transazionale (BSON Cifrato)
                 </h2>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Esporta tutte le 10 collection del database o ripristina uno
-                  snapshot cifrato (fino a 64 MiB).
+                  Esporta tutti i dati in un file cifrato e compresso, oppure
+                  ripristina un backup precedente.
                 </p>
               </div>
 

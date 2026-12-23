@@ -1,3 +1,4 @@
+import asyncio
 import os
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
@@ -223,4 +224,74 @@ async def test_deactivate_license_calls_server_and_resets_trial(collection, monk
     assert result["status"] == "trial"
     assert result["plan"] == "trial"
     assert result["permanently_activated"] is False
-    collection.update_one.assert_awaited_once()
+    collection.update_one.assert_awaited_once()
+
+
+@pytest.fixture
+def unreachable_license(collection, monkeypatch):
+    """Licenza valida, server già risultato irraggiungibile, cache scaduta."""
+    document = {
+        "id": license_service.LICENSE_ID,
+        "instance_id": "instance-id",
+        "license_token": "token",
+        "status": "active",
+        "plan": "12M",
+        "offline": True,
+        "expires_at": license_service.utcnow() + timedelta(days=30),
+        "last_validated_at": license_service.utcnow() - timedelta(hours=license_service.CACHE_HOURS + 6),
+    }
+    collection.find_one.return_value = document
+    monkeypatch.setattr(license_service, "_retry_task", None)
+    monkeypatch.setattr(license_service, "_next_retry_at", 0.0)
+    return document
+
+
+@pytest.mark.anyio
+async def test_unreachable_server_does_not_stall_requests(unreachable_license, monkeypatch):
+    release = asyncio.Event()
+    calls = 0
+
+    async def hanging_call(*args):
+        nonlocal calls
+        calls += 1
+        await release.wait()
+        raise httpx.ConnectTimeout("offline")
+
+    monkeypatch.setattr(license_service, "_license_server_call", hanging_call)
+    results = await asyncio.wait_for(
+        asyncio.gather(*[license_service.require_valid_license() for _ in range(20)]), timeout=1
+    )
+    assert all(result["valid"] and result["offline"] for result in results)
+    await asyncio.sleep(0)
+    assert calls == 1
+    release.set()
+    await license_service._retry_task
+    # Entro l'attesa minima non parte un secondo tentativo.
+    assert (await license_service.get_license_status())["valid"] is True
+    assert calls == 1
+
+
+@pytest.mark.anyio
+async def test_background_retry_stores_server_answer(unreachable_license, collection, monkeypatch):
+    monkeypatch.setattr(
+        license_service, "_license_server_call", AsyncMock(return_value={"valid": False, "reason": "revoked"})
+    )
+    await license_service.get_license_status()
+    await license_service._retry_task
+    stored = collection.update_one.await_args.args[1]["$set"]
+    assert stored["status"] == "revoked"
+    assert stored["offline"] is False
+
+
+@pytest.mark.anyio
+async def test_offline_license_still_expires_after_grace(unreachable_license, monkeypatch):
+    unreachable_license["last_validated_at"] = license_service.utcnow() - timedelta(
+        hours=license_service.OFFLINE_GRACE_HOURS + 1
+    )
+    monkeypatch.setattr(
+        license_service, "_license_server_call", AsyncMock(side_effect=httpx.ConnectError("offline"))
+    )
+    result = await license_service.get_license_status()
+    assert result["valid"] is False
+    assert result["status"] == "validation_required"
+    await license_service._retry_task

@@ -1,12 +1,13 @@
 from ..security import safe_csv_cell
 from ..uploads import UPLOAD_OPENAPI, upload_file
+import asyncio
 import logging
 from fastapi import APIRouter, HTTPException, status, UploadFile, File, Header, Depends, Request, Query
 from slowapi import Limiter
-from slowapi.util import get_remote_address
+from ..rate_limit import client_address
 from fastapi.responses import StreamingResponse
 
-_limiter = Limiter(key_func=get_remote_address)
+_limiter = Limiter(key_func=client_address)
 _logger = logging.getLogger("autify")
 from typing import List, Optional
 from bson import ObjectId
@@ -45,7 +46,7 @@ client_router = APIRouter(dependencies=[Depends(verify_auth)])
 # ==========================================
 
 from ..backup_service import (
-    MAGIC, MAX_ARCHIVE_BYTES, decode_document, decrypt_backup, encrypt_backup,
+    AUTHENTICATED_MAGICS, MAX_ARCHIVE_BYTES, decode_document, decrypt_backup, encrypt_backup,
     export_archive, restore_document,
 )
 from ..database import database
@@ -82,9 +83,13 @@ async def import_database(request: Request, auth: dict = Depends(verify_auth)):
         content = await file.read(MAX_ARCHIVE_BYTES + 1)
     if len(content) > MAX_ARCHIVE_BYTES:
         raise HTTPException(413, "Il backup supera il limite di 64 MiB.")
-    payload = decrypt_backup(content) if filename.endswith(".enc") else content
-    document = decode_document(payload)
-    if not content.startswith(MAGIC) and any(
+
+    def read_document():
+        return decode_document(decrypt_backup(content) if filename.endswith(".enc") else content)
+
+    # Gli archivi grandi richiedono secondi di calcolo: non bloccare le altre richieste.
+    document = await asyncio.to_thread(read_document)
+    if not content.startswith(AUTHENTICATED_MAGICS) and any(
         document["collections"][name] for name in ("terms_documents", "terms_acknowledgements")
     ):
         raise HTTPException(422, "Per importare il registro dei termini serve un backup cifrato autentico.")

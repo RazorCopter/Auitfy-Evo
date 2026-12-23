@@ -1,4 +1,4 @@
-from .evaluation_contract import incomplete_analysis, validate_answers
+from .evaluation_contract import incomplete_analysis, sis_answers_over_limit, validate_answers
 """
 analytics.py — Motore di calcolo psicometrico per scale multidimensionali.
 
@@ -36,6 +36,7 @@ SAN_MARTIN_STANDARD_SCORE_RANGES: Dict[str, List[tuple[int, int, int]]] = {
            (25, 26, 5), (23, 24, 4), (21, 22, 3), (19, 20, 2), (0, 18, 1)],
 }
 
+# Tabella B del manuale San Martín: si ferma alla somma 16 (indice 52).
 tab_qv: Dict[int, tuple[int, Any]] = {
     122: (132, 98),
     121: (131, 98),
@@ -144,14 +145,6 @@ tab_qv: Dict[int, tuple[int, Any]] = {
     18: (53, "<1"),
     17: (52, "<1"),
     16: (52, "<1"),
-    15: (25, "<1"),
-    14: (24, "<1"),
-    13: (23, "<1"),
-    12: (22, "<1"),
-    11: (21, "<1"),
-    10: (20, "<1"),
-    9: (19, "<1"),
-    8: (18, "<1"),
 }
 
 
@@ -164,6 +157,38 @@ def build_domain_map(scale_doc: dict) -> Dict[str, str]:
         if cod:
             domain_map[cod.upper()] = nome
     return domain_map
+
+
+# POS, modulo ufficiale: ogni fattore è la somma dei suoi domini (6 item, punti 1-3).
+POS_FACTORS = (
+    ("Indipendenza", ("SP", "AD")),
+    ("Partecipazione Sociale", ("RI", "IS", "D")),
+    ("Benessere", ("BE", "BF", "BM")),
+)
+
+
+def compute_pos_totals(direct_scores: List[dict]) -> Optional[dict]:
+    """Fattori e punteggio totale della POS; None per le altre scale."""
+    scores = {d["codice"]: d for d in direct_scores}
+    if set(scores) != {c for _, codes in POS_FACTORS for c in codes}:
+        return None
+    if any(d["num_domande"] != 6 for d in direct_scores):
+        return None
+    factors = [
+        {
+            "nome": name,
+            "punteggio": sum(scores[c]["punteggio_totale"] for c in codes),
+            "minimo": 6 * len(codes),
+            "massimo": 18 * len(codes),
+        }
+        for name, codes in POS_FACTORS
+    ]
+    return {
+        "fattori": factors,
+        "punteggio": sum(f["punteggio"] for f in factors),
+        "minimo": 48,
+        "massimo": 144,
+    }
 
 
 def compute_direct_scores(risposte: list, domain_map: Dict[str, str], scale_doc: dict = None) -> List[dict]:
@@ -346,9 +371,9 @@ def _build_domain_analyses(
         # Per garantire la coerenza metodologica, ricaviamo il percentile direttamente dal Punteggio Standard effettivo.
         if standard_score is not None:
             std_to_perc_map = {
-                1: 1, 2: 1, 3: 1, 4: 2, 5: 5, 6: 9, 7: 16, 8: 25, 9: 37,
+                1: "<1", 2: "<1", 3: 1, 4: 2, 5: 5, 6: 9, 7: 16, 8: 25, 9: 37,
                 10: 50, 11: 63, 12: 75, 13: 84, 14: 91, 15: 95, 16: 98,
-                17: 99, 18: 99, 19: 99, 20: 99
+                17: 99, 18: ">99", 19: ">99", 20: ">99"
             }
             percentile = std_to_perc_map.get(standard_score, entry.get("perc"))
         else:
@@ -387,7 +412,8 @@ def compute_psychometric_analysis(
       - Indice QdV = somma std → tabella B
       - Percentile globale via tabella B
 
-    Per scale senza scoring_tables (POS): solo punteggi diretti.
+    Per scale senza scoring_tables: solo punteggi diretti; per la POS anche
+    fattori e totale (somme semplici, senza punteggi standard).
 
     Returns:
         {
@@ -432,6 +458,7 @@ def compute_psychometric_analysis(
             "indice_qv": None,
             "percentile": None,
             "fascia_qv": None,
+            "totali_pos": compute_pos_totals(direct_scores),
             "scala_nome": scale_doc.get("nome", ""),
         }
 
@@ -445,6 +472,7 @@ def compute_psychometric_analysis(
     indice_qv = None
     percentile = None
     fascia_qv = None
+    avviso_punteggi = None
 
     if total_standard is not None:
         # Override con tab_qv per garantire precisione assoluta con la Tabella B del manuale
@@ -458,6 +486,15 @@ def compute_psychometric_analysis(
         )
         if is_san_martin and total_standard in tab_qv:
             indice_qv, percentile = tab_qv[total_standard]
+        elif is_san_martin and total_standard < min(tab_qv):
+            # Il manuale non assegna un indice a queste somme: non se ne inventa uno.
+            percentile = "<1"
+            fascia_qv = _indice_to_fascia(min(indice for indice, _ in tab_qv.values()))
+            avviso_punteggi = (
+                f"Somma dei punteggi standard ({total_standard}) sotto il minimo della tabella "
+                f"del manuale ({min(tab_qv)}): l'indice QdV è inferiore a {tab_qv[min(tab_qv)][0]}, "
+                "senza un valore preciso."
+            )
         else:
             qdv_entry = _lookup_conversion_entry(
                 score=total_standard,
@@ -466,7 +503,8 @@ def compute_psychometric_analysis(
             indice_qv = qdv_entry.get("indice")
             percentile = qdv_entry.get("perc")
             
-        fascia_qv = _indice_to_fascia(indice_qv) if indice_qv is not None else None
+        if indice_qv is not None:
+            fascia_qv = _indice_to_fascia(indice_qv)
 
     return {
         "domini": domain_analyses,
@@ -474,6 +512,7 @@ def compute_psychometric_analysis(
         "indice_qv": indice_qv,
         "percentile": percentile,
         "fascia_qv": fascia_qv,
+        "avviso_punteggi": avviso_punteggi,
         "scala_nome": scale_doc.get("nome", ""),
     }
 
@@ -497,131 +536,118 @@ def _indice_to_fascia(indice: int) -> str:
 # ---------------------------------------------------------------------------
 
 # Tabelle di conversione grezzo → (standard, percentile) per ciascun dominio.
+# Appendice 6.2 del manuale SIS (ed. italiana, p. 123). I grezzi estremi non presenti nel manuale
+# prendono il punteggio standard più vicino.
 # Ogni tupla: (min_grezzo, max_grezzo, punteggio_standard, percentile)
-SIS_DOMAIN_RANGES: Dict[str, List[tuple[int, int, int, int]]] = {
+SIS_DOMAIN_RANGES: Dict[str, List[tuple[int, int, int, Any]]] = {
     "A": [
-        (88, 88, 20, 99),
-        (85, 87, 19, 99),
-        (81, 84, 18, 99),
-        (77, 80, 17, 99),
-        (73, 76, 16, 98),
-        (68, 72, 15, 95),
-        (62, 67, 14, 91),
-        (55, 61, 13, 84),
-        (48, 54, 12, 75),
-        (40, 47, 11, 63),
-        (32, 39, 10, 50),
-        (25, 31, 9, 37),
-        (18, 24, 8, 25),
-        (11, 17, 7, 16),
-        (6, 10, 6, 9),
-        (3, 5, 5, 5),
-        (1, 2, 4, 2),
-        (0, 0, 3, 1),
+        (89, 92, 19, ">99"),
+        (87, 88, 18, ">99"),
+        (85, 86, 17, 99),
+        (81, 84, 16, 98),
+        (77, 80, 15, 95),
+        (73, 76, 14, 91),
+        (68, 72, 13, 84),
+        (62, 67, 12, 75),
+        (55, 61, 11, 63),
+        (48, 54, 10, 50),
+        (40, 47, 9, 37),
+        (32, 39, 8, 25),
+        (25, 31, 7, 16),
+        (18, 24, 6, 9),
+        (11, 17, 5, 5),
+        (3, 10, 4, 2),
+        (0, 2, 3, 1),
     ],
     "B": [
-        (90, 90, 19, 99),
-        (88, 89, 18, 99),
-        (84, 87, 17, 99),
-        (79, 83, 16, 98),
-        (74, 78, 15, 95),
-        (69, 73, 14, 91),
-        (63, 68, 13, 84),
-        (56, 62, 12, 75),
-        (49, 55, 11, 63),
-        (41, 48, 10, 50),
-        (33, 40, 9, 37),
-        (25, 32, 8, 25),
-        (16, 24, 7, 16),
-        (9, 15, 6, 9),
-        (5, 8, 5, 5),
-        (2, 4, 4, 2),
-        (0, 1, 3, 1),
+        (91, 91, 17, 99),
+        (88, 90, 16, 98),
+        (84, 87, 15, 95),
+        (79, 83, 14, 91),
+        (74, 78, 13, 84),
+        (69, 73, 12, 75),
+        (63, 68, 11, 63),
+        (56, 62, 10, 50),
+        (49, 55, 9, 37),
+        (41, 48, 8, 25),
+        (33, 40, 7, 16),
+        (25, 32, 6, 9),
+        (16, 24, 5, 5),
+        (6, 15, 4, 2),
+        (0, 5, 3, 1),
     ],
     "C": [
-        (96, 96, 20, 99),
-        (92, 95, 19, 99),
-        (86, 91, 18, 99),
-        (79, 85, 17, 99),
-        (72, 78, 16, 98),
-        (64, 71, 15, 95),
-        (55, 63, 14, 91),
-        (46, 54, 13, 84),
-        (36, 45, 12, 75),
-        (27, 35, 11, 63),
-        (18, 26, 10, 50),
-        (9, 17, 9, 37),
-        (6, 8, 8, 25),
-        (4, 5, 7, 16),
-        (3, 3, 6, 9),
-        (2, 2, 5, 5),
-        (1, 1, 4, 2),
-        (0, 0, 3, 1),
+        (97, 104, 16, 98),
+        (92, 96, 15, 95),
+        (86, 91, 14, 91),
+        (79, 85, 13, 84),
+        (72, 78, 12, 75),
+        (64, 71, 11, 63),
+        (55, 63, 10, 50),
+        (46, 54, 9, 37),
+        (36, 45, 8, 25),
+        (27, 35, 7, 16),
+        (18, 26, 6, 9),
+        (9, 17, 5, 5),
+        (0, 8, 4, 2),
     ],
     "D": [
-        (92, 92, 20, 99),
-        (86, 91, 19, 99),
-        (78, 85, 18, 99),
-        (70, 77, 17, 99),
-        (61, 69, 16, 98),
-        (52, 60, 15, 95),
-        (42, 51, 14, 91),
-        (32, 41, 13, 84),
-        (23, 31, 12, 75),
-        (15, 22, 11, 63),
-        (7, 14, 10, 50),
-        (4, 6, 9, 37),
-        (2, 3, 8, 25),
-        (1, 1, 7, 16),
-        (0, 0, 6, 9),
+        (85, 87, 14, 91),
+        (78, 84, 13, 84),
+        (70, 77, 12, 75),
+        (61, 69, 11, 63),
+        (52, 60, 10, 50),
+        (42, 51, 9, 37),
+        (32, 41, 8, 25),
+        (23, 31, 7, 16),
+        (15, 22, 6, 9),
+        (7, 14, 5, 5),
+        (0, 6, 4, 2),
     ],
     "E": [
-        (86, 86, 20, 99),
-        (79, 85, 19, 99),
-        (71, 78, 18, 99),
-        (61, 70, 17, 99),
-        (51, 60, 16, 98),
-        (42, 50, 15, 95),
-        (34, 41, 14, 91),
-        (26, 33, 13, 84),
-        (18, 25, 12, 75),
-        (11, 17, 11, 63),
-        (6, 10, 10, 50),
-        (3, 5, 9, 37),
-        (2, 2, 8, 25),
-        (1, 1, 7, 16),
-        (0, 0, 6, 9),
+        (92, 94, 16, 98),
+        (86, 91, 15, 95),
+        (79, 85, 14, 91),
+        (72, 78, 13, 84),
+        (65, 71, 12, 75),
+        (57, 64, 11, 63),
+        (49, 56, 10, 50),
+        (42, 48, 9, 37),
+        (34, 41, 8, 25),
+        (27, 33, 7, 16),
+        (20, 26, 6, 9),
+        (13, 19, 5, 5),
+        (7, 12, 4, 2),
+        (1, 6, 3, 1),
+        (0, 0, 2, "<1"),
     ],
     "F": [
-        (91, 91, 20, 99),
-        (85, 90, 19, 99),
-        (77, 84, 18, 99),
-        (68, 76, 17, 99),
-        (58, 67, 16, 98),
-        (48, 57, 15, 95),
-        (38, 47, 14, 91),
-        (28, 37, 13, 84),
-        (19, 27, 12, 75),
-        (10, 18, 11, 63),
-        (5, 9, 10, 50),
-        (3, 4, 9, 37),
-        (2, 2, 8, 25),
-        (1, 1, 7, 16),
-        (0, 0, 6, 9),
+        (91, 93, 15, 95),
+        (84, 90, 14, 91),
+        (76, 83, 13, 84),
+        (68, 75, 12, 75),
+        (58, 67, 11, 63),
+        (48, 57, 10, 50),
+        (38, 47, 9, 37),
+        (28, 37, 8, 25),
+        (19, 27, 7, 16),
+        (10, 18, 6, 9),
+        (3, 9, 5, 5),
+        (0, 2, 4, 2),
     ],
 }
 
 # Tabella conversione somma punteggi standard → indice SIS e percentile.
-# Valori esatti dalla tabella a p.127 del manuale SIS.
+# Appendice 6.3 del manuale SIS (ed. italiana, p. 127): somme da 6 a 97.
 # Ogni tupla: (somma_min, somma_max, indice, percentile)
-SIS_INDEX_TABLE: List[tuple[int, int, int, int]] = [
-    (97, 999, 143, 99),
-    (96, 96, 141, 99),
-    (95, 95, 140, 99),
-    (94, 94, 139, 99),
-    (93, 93, 138, 99),
-    (92, 92, 137, 99),
-    (91, 91, 136, 99),
+SIS_INDEX_TABLE: List[tuple[int, int, int, Any]] = [
+    (97, 97, 143, ">99"),
+    (96, 96, 141, ">99"),
+    (95, 95, 140, ">99"),
+    (94, 94, 139, ">99"),
+    (93, 93, 138, ">99"),
+    (92, 92, 137, ">99"),
+    (91, 91, 136, ">99"),
     (90, 90, 135, 99),
     (89, 89, 133, 99),
     (88, 88, 132, 99),
@@ -649,70 +675,64 @@ SIS_INDEX_TABLE: List[tuple[int, int, int, int]] = [
     (66, 66, 107, 68),
     (65, 65, 106, 65),
     (64, 64, 105, 63),
-    (63, 63, 104, 61),
-    (62, 62, 103, 58),
-    (61, 61, 102, 55),
-    (60, 60, 101, 53),
-    (59, 59, 100, 50),
-    (58, 58, 99, 47),
-    (57, 57, 98, 45),
-    (56, 56, 97, 42),
-    (55, 55, 96, 39),
-    (54, 54, 95, 37),
-    (53, 53, 94, 34),
-    (52, 52, 93, 32),
-    (51, 51, 92, 30),
-    (50, 50, 91, 27),
-    (49, 49, 90, 25),
-    (48, 48, 89, 23),
-    (47, 47, 88, 21),
-    (46, 46, 87, 19),
-    (45, 45, 86, 18),
-    (44, 44, 85, 16),
-    (43, 43, 84, 14),
-    (42, 42, 83, 13),
-    (41, 41, 82, 12),
-    (40, 40, 81, 10),
-    (39, 39, 80, 9),
-    (38, 38, 79, 8),
-    (37, 37, 78, 7),
-    (36, 36, 77, 6),
-    (35, 35, 76, 5),
-    (34, 34, 75, 5),
-    (33, 33, 74, 4),
-    (32, 32, 73, 3),
-    (31, 31, 72, 3),
-    (30, 30, 71, 2),
-    (29, 29, 70, 2),
-    (28, 28, 69, 2),
-    (27, 27, 68, 1),
-    (26, 26, 67, 1),
-    (25, 25, 66, 1),
-    (24, 24, 65, 1),
-    (23, 23, 64, 1),
-    (22, 22, 63, 1),
-    (21, 21, 62, 1),
-    (20, 20, 61, 1),
-    (19, 19, 60, 1),
-    (18, 18, 59, 1),
-    (17, 17, 58, 1),
-    (16, 16, 57, 1),
-    (15, 15, 56, 1),
-    (14, 14, 55, 1),
-    (13, 13, 54, 1),
-    (12, 12, 53, 1),
-    (11, 11, 52, 1),
-    (10, 10, 51, 1),
-    (9, 9, 50, 1),
-    (8, 8, 49, 1),
-    (7, 7, 48, 1),
-    (6, 6, 47, 1),
-    (5, 5, 46, 1),
-    (4, 4, 45, 1),
-    (3, 3, 44, 1),
-    (2, 2, 43, 1),
-    (1, 1, 42, 1),
-    (0, 0, 41, 1),
+    (63, 63, 103, 58),
+    (62, 62, 102, 55),
+    (61, 61, 101, 53),
+    (60, 60, 100, 50),
+    (59, 59, 99, 47),
+    (58, 58, 98, 45),
+    (57, 57, 96, 39),
+    (56, 56, 95, 37),
+    (55, 55, 94, 35),
+    (54, 54, 93, 32),
+    (53, 53, 92, 30),
+    (52, 52, 91, 27),
+    (51, 51, 90, 25),
+    (50, 50, 89, 23),
+    (49, 49, 87, 19),
+    (48, 48, 86, 18),
+    (47, 47, 85, 16),
+    (46, 46, 84, 14),
+    (45, 45, 83, 13),
+    (44, 44, 82, 13),
+    (43, 43, 80, 9),
+    (42, 42, 79, 8),
+    (41, 41, 78, 7),
+    (40, 40, 77, 6),
+    (39, 39, 76, 5),
+    (38, 38, 75, 5),
+    (37, 37, 74, 4),
+    (36, 36, 72, 3),
+    (35, 35, 71, 3),
+    (34, 34, 70, 2),
+    (33, 33, 69, 2),
+    (32, 32, 68, 1),
+    (31, 31, 67, 1),
+    (30, 30, 65, 1),
+    (29, 29, 64, "<1"),
+    (28, 28, 63, "<1"),
+    (27, 27, 62, "<1"),
+    (26, 26, 61, "<1"),
+    (25, 25, 60, "<1"),
+    (24, 24, 59, "<1"),
+    (23, 23, 57, "<1"),
+    (22, 22, 56, "<1"),
+    (21, 21, 55, "<1"),
+    (20, 20, 54, "<1"),
+    (19, 19, 53, "<1"),
+    (18, 18, 52, "<1"),
+    (17, 17, 50, "<1"),
+    (16, 16, 49, "<1"),
+    (15, 15, 48, "<1"),
+    (14, 14, 47, "<1"),
+    (13, 13, 46, "<1"),
+    (12, 12, 45, "<1"),
+    (11, 11, 44, "<1"),
+    (10, 10, 42, "<1"),
+    (9, 9, 41, "<1"),
+    (8, 8, 40, "<1"),
+    (7, 7, 39, "<1"),
+    (6, 6, 38, "<1"),
 ]
 
 # Etichette dominio SIS (Sezione 1)
@@ -857,7 +877,7 @@ def _calcola_alert_sezione3(
       2 = bisogno estensivo
 
     L'alert si attiva se:
-      - il totale dei bisogni (parziali + estensivi) supera 5, OPPURE
+      - la somma dei valori supera 5, OPPURE
       - almeno un item ha valore 2 (estensivo).
 
     Restituisce un dizionario con conteggi, flag di alert e lista
@@ -876,7 +896,8 @@ def _calcola_alert_sezione3(
             count_estensivo += 1
             items_segnalati.append({"id": item_id, "valore": valore})
 
-    totale = count_parziale + count_estensivo
+    # Come nel modulo: si sommano i valori, quindi un bisogno estensivo vale 2.
+    totale = count_parziale + 2 * count_estensivo
     alert = totale > 5 or count_estensivo > 0
 
     return {
@@ -1003,6 +1024,14 @@ def calcola_punteggi_sis(
             "fascia": _std_to_fascia(std) if std is not None else None,
         })
 
+    oltre_limite = sis_answers_over_limit(risposte)
+    avviso_punteggi = None
+    if oltre_limite:
+        avviso_punteggi = (
+            "Alcune risposte superano il massimo previsto dal modulo e vanno riviste: "
+            + "; ".join(oltre_limite) + "."
+        )
+
     # --- Indice SIS globale ---
     indice_sis: Optional[int] = None
     percentile_globale: Optional[int] = None
@@ -1030,6 +1059,7 @@ def calcola_punteggi_sis(
         "indice_sis": indice_sis,
         "percentile": percentile_globale,
         "classificazione_intensita": classificazione,
+        "avviso_punteggi": avviso_punteggi,
         "sezione_2_top4": sezione_2_top4,
         "alert_medico": dettaglio_medico["alert"],
         "alert_comportamentale": dettaglio_comportamentale["alert"],

@@ -1,5 +1,32 @@
 # Changelog
 
+## [5.17.0] - 2026-12-23 (Autify-Evo — Ruolo Educatore, Backup Compresso, Verifica Scale)
+
+### Added
+- **Ruolo Educatore:** compila le valutazioni e gestisce le proprie bozze. Non modifica né elimina valutazioni salvate, non crea o elimina utenti, non importa o rimuove scale, non esporta i dati e non gestisce utenze o impostazioni. Il ruolo si sceglie in *Impostazioni > Operatori*. Può usare l'analisi IA se l'amministratore lo abilita con *Abilita IA*.
+- **Avviso sui punteggi:** la scheda della valutazione e il PDF segnalano i valori fuori dalla tabella del manuale o da verificare.
+- **POS, fattori e totale:** la scheda della valutazione e il PDF mostrano Indipendenza, Partecipazione Sociale, Benessere e il punteggio totale (48–144), come nel modulo ufficiale. Il profilo mostra il totale.
+
+### Changed
+- **Backup (`backup_service.py`):** file compresso e scale ripetute salvate una sola volta, così l'esportazione non si blocca più dopo circa mille valutazioni. Limiti: 64 MiB per file, 256 MiB di contenuto. I backup precedenti restano ripristinabili; le versioni precedenti dell'app non leggono i file nuovi.
+
+### Fixed
+- **San Martín:** sotto la somma 16 il manuale non prevede un indice. L'app mostrava valori da 18 a 25 non presenti nel manuale; ora indica *inferiore a 52*. Percentile dei punteggi standard 1 e 2 corretto in *<1*. Allineata la tabella nel file della scala.
+- **SIS, massimi delle risposte:** applicati tutti i massimi del modulo (prima solo A3) alle risposte nuove o modificate. Le valutazioni già salvate restano leggibili e indicano le risposte da rivedere. Corretti i punteggi grezzi massimi dei domini.
+- **SIS, tabelle di conversione:** i punteggi standard erano abbinati alla riga sbagliata e risultavano fino a 7 punti troppo alti; anche l'indice era diverso dal manuale per le somme fino a 63. Ripristinate le Appendici 6.2 e 6.3, controllate con le norme pubblicate negli Stati Uniti. Punteggi, percentili, indice e livello cambiano anche nelle valutazioni già salvate; le risposte non cambiano.
+- **SIS, Sezione 3:** il totale somma i valori, come nel modulo. Gli avvisi non cambiano.
+- **POS:** il grafico del PDF arriva al massimo del dominio (18) e non oltre. Corretti due nomi di dominio scambiati (*Relazioni Interpersonali* e *Inclusione Sociale*), usati solo quando la scala originale non è disponibile. Domande, risposte e punti controllati con il modulo ufficiale: nessuna modifica.
+
+## [5.16.2] - 2026-12-23 (Autify-Evo — Correzioni di Affidabilità)
+
+### Fixed
+- **Confronto storico (`MultidimensionalView.tsx`):** ogni valutazione precedente usa la stessa analisi dell'ultima. Prima San Martín e SIS confrontavano punteggi standard e grezzi, mostrando variazioni inesistenti. Se l'analisi non è disponibile, la valutazione è indicata come *non confrontabile*.
+- **Rinnovo sessione in sola lettura (`_helpers.py`):** il profilo Viewer può rinnovare la sessione e non viene più disconnesso dopo 60 minuti di utilizzo.
+- **Server licenze non raggiungibile (`license_service.py`):** dopo il primo errore le richieste rispondono subito con lo stato locale e la validazione viene ritentata in background, al massimo una volta al minuto. Durata della cache e periodo offline invariati.
+- **Limiti di richieste (`rate_limit.py`, `nginx.conf`):** conteggio separato per ogni computer, invece che comune a tutti. Aggiunto un limite di 30 tentativi di accesso al minuto per account.
+- **Controllo dei termini (`page.tsx`):** un errore di rete non chiude più la pagina aperta.
+- **Profilo Viewer:** nascosti *Compila*, *Nuova Valutazione*, *Valuta* ed *Esporta CSV*, che il server rifiutava.
+
 ## [5.16.1] - 2026-12-16 (Autify-Evo — Popup Conferma Ripresa / Scarto Bozza Compilazione)
 
 ### Added

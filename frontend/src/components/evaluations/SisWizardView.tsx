@@ -15,6 +15,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { sisMaxScore } from "@/lib/sis-limits";
 import { autifyApi, ApiError } from "@/lib/api";
 import type { Answer, OperatorSummary, Patient, Scale, ScaleSection, SISItemResponse } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -192,7 +193,22 @@ export function SisWizardView({
   const [sez3Confirmed, setSez3Confirmed] = useState(false);
 
   const applySisDraftSnapshot = useCallback((chosen: SisDraftSnapshot) => {
-    if (chosen.fdtAnswers) setFdtAnswers(chosen.fdtAnswers);
+    if (chosen.fdtAnswers) {
+      // Le bozze salvate prima dei massimi del modulo possono superarli: quei valori vanno riscelti.
+      setFdtAnswers(
+        Object.fromEntries(
+          Object.entries(chosen.fdtAnswers).map(([item, answer]) => [
+            item,
+            Object.fromEntries(
+              Object.entries(answer).filter(
+                ([dim, value]) =>
+                  Number(value) <= sisMaxScore(item, dim as keyof SISItemResponse)
+              )
+            ),
+          ])
+        )
+      );
+    }
     if (chosen.sez3Answers) setSez3Answers(chosen.sez3Answers);
     if (typeof chosen.sez3Confirmed === "boolean") setSez3Confirmed(chosen.sez3Confirmed);
     if (typeof chosen.macroStep === "number") {
@@ -821,7 +837,7 @@ export function SisWizardView({
                   {/* 3 riquadri ben distinti per Frequenza, Durata e Tipo sostegno */}
                   <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                     {FDT_LABELS.map((dim) => {
-                      const maxAllowed = key === "A3" && dim.key === "F" ? 3 : 4;
+                      const maxAllowed = sisMaxScore(key, dim.key);
                       const selectedVal = current[dim.key];
                       return (
                         <div

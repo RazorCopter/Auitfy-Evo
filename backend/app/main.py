@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from pymongo.errors import PyMongoError
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from .rate_limit import client_address
 from slowapi.errors import RateLimitExceeded
 from .routers import auth, patients, evaluations, settings, ai, backup, dashboard, misc, license
 from . import auth as auth_module, terms_service
@@ -16,7 +16,7 @@ from .routers import terms
 from .license_service import ensure_trial_license, require_valid_license
 from .maintenance import BackupMaintenanceMiddleware
 
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=client_address)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -38,7 +38,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Autify API",
     description="API per la piattaforma Multi-Frontend (Admin/Client) Autify di Valutazione Multidimensionale.",
-    version="5.16.1",
+    version="5.17.0",
     lifespan=lifespan,
 )
 

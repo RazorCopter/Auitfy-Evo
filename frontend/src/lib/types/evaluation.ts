@@ -61,8 +61,8 @@ export interface PsychometricDomainResult {
   punteggio_grezzo?: number | null;
   punteggio_diretto?: number | null;
   punteggio_standard?: number | null;
-  percentile?: number | null;
-  percentile_dominio?: number | null;
+  percentile?: number | string | null;
+  percentile_dominio?: number | string | null;
   punteggio_massimo?: number | null;
   percentuale?: number | null;
   num_domande?: number;
@@ -95,6 +95,13 @@ export interface PsychometricAnalysis {
   indice_qv?: number | null;
   percentile?: number | string | null;
   fascia_qv?: string | null;
+  avviso_punteggi?: string | null;
+  totali_pos?: {
+    fattori: { nome: string; punteggio: number; minimo: number; massimo: number }[];
+    punteggio: number;
+    minimo: number;
+    massimo: number;
+  } | null;
   indice_sis?: number | null;
   somma_punteggi_standard?: number | null;
   classificazione_intensita?: string | null;

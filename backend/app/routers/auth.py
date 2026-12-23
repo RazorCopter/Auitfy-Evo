@@ -3,10 +3,10 @@ from ..transactions import atomic
 import logging
 from fastapi import APIRouter, HTTPException, status, UploadFile, File, Header, Depends, Request, Query
 from slowapi import Limiter
-from slowapi.util import get_remote_address
+from ..rate_limit import client_address, limit_login_account
 from fastapi.responses import StreamingResponse
 
-_limiter = Limiter(key_func=get_remote_address)
+_limiter = Limiter(key_func=client_address)
 _logger = logging.getLogger("autify")
 from typing import List, Optional
 from bson import ObjectId
@@ -62,6 +62,7 @@ async def auth_login(request: Request, payload: LoginRequest):
     Endpoint pubblico di login. Verifica username+password con bcrypt,
     restituisce un JWT con role e ai_enabled.
     """
+    limit_login_account(payload.username)
     user_doc = await users_collection.find_one({"username": payload.username.lower()})
     if not user_doc:
         raise HTTPException(status_code=401, detail="Credenziali non valide")

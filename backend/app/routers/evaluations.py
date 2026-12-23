@@ -3,10 +3,10 @@ from ..audit import record
 import logging
 from fastapi import APIRouter, HTTPException, status, UploadFile, File, Header, Depends, Request, Query
 from slowapi import Limiter
-from slowapi.util import get_remote_address
+from ..rate_limit import client_address
 from fastapi.responses import StreamingResponse
 
-_limiter = Limiter(key_func=get_remote_address)
+_limiter = Limiter(key_func=client_address)
 _logger = logging.getLogger("autify")
 from typing import List, Optional
 from bson import ObjectId
@@ -26,7 +26,7 @@ import asyncio
 from pathlib import Path
 from .. import auth as auth_module
 from . import _invalidate_dashboard_cache
-from ..evaluation_contract import resolve_scale, require_answers, scale_snapshot, incomplete_analysis
+from ..evaluation_contract import resolve_scale, require_new_answers, scale_snapshot, incomplete_analysis
 from ..transactions import atomic, touch_patient
 from ..database import database
 from pymongo.errors import DuplicateKeyError
@@ -209,7 +209,7 @@ async def update_evaluation(evaluation_id: str, payload: EvaluationUpdateRequest
         raise HTTPException(status_code=404, detail="Valutazione non trovata")
 
     scale_doc = await resolve_scale(existing)
-    new_risposte = require_answers([r.model_dump() for r in payload.risposte], scale_doc)
+    new_risposte = require_new_answers([r.model_dump() for r in payload.risposte], scale_doc)
     update_data = {"risposte": new_risposte}
     if payload.nome_operatore is not None:
         update_data["nome_operatore"] = payload.nome_operatore
@@ -333,7 +333,7 @@ async def create_evaluation(request: Request, evaluation: Evaluation, auth_conte
             raise HTTPException(409, "Protocollo non disponibile")
         await database.scales.update_one({"_id": current_scale["_id"]}, {"$inc": {"write_revision": 1}}, session=session)
         eval_dict["snapshot_scala"] = scale_snapshot(current_scale)
-        eval_dict["risposte"] = require_answers(submitted_answers, current_scale)
+        eval_dict["risposte"] = require_new_answers(submitted_answers, current_scale)
         result = await database.evaluations.insert_one(dict(eval_dict), session=session)
         await record("COMPILAZIONE_SCALA", operatore_autenticato, audit_detail, eval_dict["id_valutazione"],
                      session=session, target_version=eval_dict["snapshot_scala"].get("snapshot_hash"))

@@ -35,22 +35,37 @@ async def verify_auth(request: Request) -> dict:
             and len(path.split("/")) == 6)
     )
 
-    # Blocca le modifiche di stato per il ruolo Viewer
+    # L'educatore può salvare valutazioni e bozze; per il resto è in sola lettura come il Viewer.
+    # L'eliminazione di una bozza resta limitata al proprietario dal relativo handler.
+    educator_write = auth_context["role"] == "educatore" and (
+        (request.method, path) in (
+            ("POST", "/api/client/evaluations"),
+            ("PUT", "/api/client/evaluation-drafts"),
+        )
+        or (request.method == "DELETE"
+            and path.startswith("/api/client/evaluation-drafts/")
+            and len(path.split("/")) == 5)
+    )
+
+    # Blocca le modifiche di stato per chi non è amministratore
     if (
-        auth_context["role"] == "viewer"
+        auth_context["role"] != "admin"
         and request.method not in ("GET", "HEAD")
         and not own_notification_read
+        and not educator_write
         and path
         not in (
             "/api/admin/evaluations/ai-analysis-pdf",
             "/api/admin/ai/analyze",
             "/api/admin/auth/login",
+            "/api/admin/auth/refresh",
             "/api/admin/auth/change-password",
         )
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Azione non consentita per il profilo Viewer (sola lettura)",
+            detail=("Azione riservata agli amministratori" if auth_context["role"] == "educatore"
+                    else "Azione non consentita per il profilo Viewer (sola lettura)"),
         )
 
     return auth_context

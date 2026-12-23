@@ -21,7 +21,7 @@ from reportlab.lib.units import cm
 from reportlab.lib.colors import Color, HexColor, white, black
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
-    Image as RLImage, HRFlowable, PageBreak
+    Image as RLImage, HRFlowable, PageBreak, KeepTogether
 )
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 
@@ -352,7 +352,7 @@ def _make_qol_visual_chart(domains: List[dict]) -> io.BytesIO:
 
 # ─── Grafico a barre (fallback POS) ─────────────────────────────────────────
 
-def _make_bar_chart(domains: List[dict], score_min: int = 0, score_max: int = 18, scale_name: str = "POS") -> io.BytesIO:
+def _make_bar_chart(domains: List[dict], score_min: int = 0, fixed_max: Optional[int] = None, scale_name: str = "POS") -> io.BytesIO:
     """
     Crea un grafico a barre VERTICALI identico alla pagina di analisi POS nel frontend Flutter.
     Una barra colorata per dominio, barra di sfondo ghost, griglia orizzontale,
@@ -374,6 +374,8 @@ def _make_bar_chart(domains: List[dict], score_min: int = 0, score_max: int = 18
     score_max = max_val + 5
     if score_max < 15:
         score_max = 15
+    if fixed_max is not None:
+        score_max = fixed_max
 
     n = len(domains)
     has_many = n > 10
@@ -735,6 +737,16 @@ def _make_san_martin_demographics_table(demographics: dict, styles) -> Table:
     table = Table(rows, colWidths=[4.2 * cm, 4.2 * cm, 4.2 * cm, 4.2 * cm])
     table.setStyle(TableStyle(table_style))
     return table
+
+
+def _score_warning(analysis: dict, styles) -> list:
+    """Avviso sui punteggi (tabella del manuale superata o norme da verificare)."""
+    text = analysis.get("avviso_punteggi")
+    if not text:
+        return []
+    style = ParagraphStyle("ScoreWarning", parent=styles["BodyText"], fontSize=8.5, leading=11,
+                           textColor=HexColor("#92400E"))
+    return [Spacer(1, 6), Paragraph(f"<b>Attenzione:</b> {xml_text(text)}", style)]
 
 
 def _make_qv_summary_table(analysis: dict, styles) -> Table:
@@ -1259,10 +1271,14 @@ def generate_evaluation_pdf(
     # ── Riepilogo QV o SIS (solo San Martín o SIS) ───────────────────────────────────
     if is_sanmartin and analysis is not None and not analysis.get("validation_message"):
         story.append(_make_qv_summary_table(analysis, styles))
+        story.extend(_score_warning(analysis, styles))
         story.append(Spacer(1, 0.25 * cm))
     elif is_sis and analysis is not None and not analysis.get("validation_message"):
         story.append(_make_sis_summary_table(analysis, styles))
+        story.extend(_score_warning(analysis, styles))
         story.append(Spacer(1, 0.25 * cm))
+
+    pos_totals = (analysis or {}).get("totali_pos")
 
     # ── Grafico ─────────────────────────────────────────────────────────────
     story.append(Paragraph("Profilo dei Punteggi", section_header))
@@ -1276,8 +1292,8 @@ def generate_evaluation_pdf(
         chart_buf = _make_sis_bar_chart(chart_domains)
         chart_img = RLImage(chart_buf, width=17 * cm, height=10.5 * cm)
     else:
-        is_sabs = "sabs" in scale_id or "sabs" in scale_nome_lower
-        chart_buf = _make_bar_chart(domains, score_max=49 if is_sabs else 18, scale_name=scala_nome)
+        # POS: asse fino al massimo del dominio (18), non oltre.
+        chart_buf = _make_bar_chart(domains, fixed_max=18 if pos_totals else None, scale_name=scala_nome)
         chart_img = RLImage(chart_buf, width=17 * cm, height=10.5 * cm)
 
     story.append(chart_img)
@@ -1383,6 +1399,16 @@ def generate_evaluation_pdf(
             domain_headers, domain_rows, col_widths, PRIMARY, style_extras
         )
     story.append(domain_table)
+    if pos_totals:
+        rows = [[f["nome"], str(f["punteggio"]), f"{f['minimo']}–{f['massimo']}"] for f in pos_totals["fattori"]]
+        rows.append(["Punteggio totale", str(pos_totals["punteggio"]),
+                     f"{pos_totals['minimo']}–{pos_totals['massimo']}"])
+        story.append(Spacer(1, 0.3 * cm))
+        story.append(KeepTogether([
+            Paragraph("Fattori e Punteggio Totale", section_header),
+            _make_table(["Fattore", "Punteggio", "Intervallo possibile"], rows,
+                        [8.4*cm, 4.0*cm, 5.0*cm], PRIMARY, []),
+        ]))
     story.append(Spacer(1, 0.5 * cm))
 
     # ── Sezione 2 e Sezione 3 per SIS (Dati Clinici Aggiuntivi) ───────────────

@@ -5,12 +5,16 @@ import uuid
 
 # --- MODELLI UTENZE (Auth & RBAC) ---
 
+# educatore: compila le valutazioni; viewer: sola lettura.
+ROLES = ("admin", "educatore", "viewer")
+ROLE_PATTERN = f"^({'|'.join(ROLES)})$"
+
 class UserCreate(BaseModel):
     """Payload per la creazione di un nuovo operatore."""
     username: str = Field(..., min_length=3, max_length=50, description="Nome utente (min 3 caratteri, nessuno spazio)")
     password: str = Field(..., min_length=12, max_length=128)
     confirm_password: str
-    role: str = Field(default="viewer", pattern="^(admin|viewer)$")
+    role: str = Field(default="viewer", pattern=ROLE_PATTERN)
     ai_enabled: bool = False
     must_change_password: bool = True
 
@@ -40,7 +44,7 @@ class UserUpdate(BaseModel):
     """Payload per la modifica di un operatore esistente."""
     password: Optional[str] = Field(None, min_length=12, max_length=128)
     confirm_password: Optional[str] = None
-    role: Optional[str] = Field(None, pattern="^(admin|viewer)$")
+    role: Optional[str] = Field(None, pattern=ROLE_PATTERN)
     ai_enabled: Optional[bool] = None
 
     @field_validator("password")
@@ -243,10 +247,10 @@ class Evaluation(BaseModel):
 DOMINI_POS = {
     "SP": "Sviluppo Personale",
     "AD": "Autodeterminazione",
-    "RI": "Risorse Inclusive",
-    "IS": "Relazioni Interpersonali",
+    "RI": "Relazioni Interpersonali",
+    "IS": "Inclusione Sociale",
     "D":  "Diritti",
-    "BE": "Benessere Emotivo",
+    "BE": "Benessere Emozionale",
     "BF": "Benessere Fisico",
     "BM": "Benessere Materiale",
 }

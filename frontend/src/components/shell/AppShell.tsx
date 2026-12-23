@@ -22,7 +22,7 @@ import {
 import { motion, useReducedMotion } from "motion/react";
 import type { AINotification, AuthSession } from "@/lib/types";
 import { autifyApi } from "@/lib/api";
-import { saveAuthSession } from "@/lib/auth/session";
+import { canCompile, ROLE_LABELS, saveAuthSession } from "@/lib/auth/session";
 import { APP_VERSION } from "@/lib/version";
 import { AUTIFY_SPRING } from "@/lib/motion/presets";
 import {
@@ -205,6 +205,10 @@ export function AppShell({
     NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
 
   const isAdmin = session.role === "admin";
+  // La sola lettura non può salvare valutazioni: il server le rifiuterebbe a fine compilazione.
+  const navItems = canCompile(session.role)
+    ? NAV_ITEMS
+    : NAV_ITEMS.filter((item) => item.id !== "compile");
 
   const roleBadge = (compact: boolean) => (
     <div
@@ -217,12 +221,14 @@ export function AppShell({
     >
       {isAdmin ? (
         <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+      ) : canCompile(session.role) ? (
+        <FileEdit className="h-3.5 w-3.5 shrink-0" />
       ) : (
         <Eye className="h-3.5 w-3.5 shrink-0" />
       )}
       {!compact && (
         <span className="truncate">
-          {session.username} · {isAdmin ? "Admin" : "Viewer"}
+          {session.username} · {ROLE_LABELS[session.role]}
         </span>
       )}
     </div>
@@ -278,7 +284,7 @@ export function AppShell({
         <div className="mx-3 h-px bg-border" />
 
         <nav className="flex-1 space-y-1 px-2.5 py-3 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             const button = (
@@ -396,7 +402,7 @@ export function AppShell({
                 </SheetTitle>
               </SheetHeader>
               <div className="flex flex-col gap-1 p-3">
-                {NAV_ITEMS.map((item) => {
+                {navItems.map((item) => {
                   const Icon = item.icon;
                   const active = activeTab === item.id;
                   return (
@@ -539,7 +545,7 @@ export function AppShell({
 
         {/* Mobile Bottom Navigation */}
         <nav className="fixed bottom-0 left-0 right-0 z-20 flex md:hidden items-center justify-around border-t border-border bg-card py-1.5">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (

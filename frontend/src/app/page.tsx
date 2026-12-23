@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { autifyApi, onTermsRequired, onUnauthorized } from "@/lib/api";
-import { clearAuthSession, getAuthSession } from "@/lib/auth/session";
+import { canCompile, clearAuthSession, getAuthSession } from "@/lib/auth/session";
 import { applyThemeModeToDom, loadThemeMode } from "@/lib/theme/background";
 import type {
   AINotification,
@@ -77,7 +77,9 @@ export default function HomePage() {
       const current = await termsApi.current();
       if (request === termsRequest.current) setTerms(current);
     } catch {
-      if (request === termsRequest.current) setTerms(null);
+      // Un errore di rete non deve chiudere la pagina aperta: resta valido l'ultimo
+      // stato noto. Se i termini sono davvero richiesti, il server blocca le API e
+      // onTermsRequired azzera lo stato.
     }
   }, []);
 
@@ -105,6 +107,7 @@ export default function HomePage() {
       setTerms(null);
       setSession(null);
       setLicenseStatus(null);
+      setActiveTab("dashboard");
     });
 
     const init = async () => {
@@ -149,6 +152,7 @@ export default function HomePage() {
   };
 
   const handleLogout = () => {
+    setActiveTab("dashboard");
     invalidateTermsRequest();
     setTerms(null);
     clearAuthSession();
@@ -182,6 +186,7 @@ export default function HomePage() {
   }
 
   const isAdmin = session.role === "admin";
+  const mayCompile = canCompile(session.role);
 
   if (!termsCleared) {
     return <TermsGate
@@ -213,11 +218,15 @@ export default function HomePage() {
         }
         setActiveTab(tab);
       }}
-      onQuickCompile={() => {
-        setCompileInitialPatient(selectedPatient);
-        setCompileInitialScaleId(null);
-        setActiveTab("compile");
-      }}
+      onQuickCompile={
+        mayCompile
+          ? () => {
+              setCompileInitialPatient(selectedPatient);
+              setCompileInitialScaleId(null);
+              setActiveTab("compile");
+            }
+          : undefined
+      }
       onOpenBackgroundSettings={() => {
         setSelectedPatient(null);
         setSettingsInitialTab("appearance");
@@ -253,7 +262,7 @@ export default function HomePage() {
             />
           )}
 
-          {activeTab === "compile" && (
+          {activeTab === "compile" && mayCompile && (
             <CompileView
               defaultOperator={session.username}
               initialPatient={compileInitialPatient}
@@ -272,15 +281,20 @@ export default function HomePage() {
                 patient={selectedPatient}
                 isAdmin={isAdmin}
                 onBack={() => setSelectedPatient(null)}
-                onStartEvaluation={(scaleId) => {
-                  setCompileInitialPatient(selectedPatient);
-                  setCompileInitialScaleId(scaleId ?? null);
-                  setActiveTab("compile");
-                }}
+                onStartEvaluation={
+                  mayCompile
+                    ? (scaleId) => {
+                        setCompileInitialPatient(selectedPatient);
+                        setCompileInitialScaleId(scaleId ?? null);
+                        setActiveTab("compile");
+                      }
+                    : undefined
+                }
               />
             ) : (
               <UsersView
                 isAdmin={isAdmin}
+                canCompile={mayCompile}
                 initialSearch={patientSearchFilter}
                 initialSemanticFilter={patientSemanticFilter}
                 onOpenMultidimensional={(pat) => setSelectedPatient(pat)}

@@ -8,10 +8,10 @@ from ..evaluation_contract import save_scale
 import logging
 from fastapi import APIRouter, HTTPException, status, UploadFile, File, Header, Depends, Request, Query
 from slowapi import Limiter
-from slowapi.util import get_remote_address
+from ..rate_limit import client_address
 from fastapi.responses import StreamingResponse
 
-_limiter = Limiter(key_func=get_remote_address)
+_limiter = Limiter(key_func=client_address)
 _logger = logging.getLogger("autify")
 from typing import List, Optional
 from bson import ObjectId
@@ -517,7 +517,7 @@ async def get_ai_capabilities(auth: dict = Depends(verify_auth)):
         "active_provider": provider,
         "viewer_ai_enabled": stored.viewer_ai_enabled,
         "can_analyze": auth.get("ai_enabled", False) and (
-            auth["role"] == "admin" or stored.viewer_ai_enabled),
+            auth["role"] != "viewer" or stored.viewer_ai_enabled),
         provider: {"model": config.model},
     }
 

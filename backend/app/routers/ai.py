@@ -7,10 +7,10 @@ from ..database import database
 import logging
 from fastapi import APIRouter, HTTPException, status, UploadFile, File, Header, Depends, Request, Query
 from slowapi import Limiter
-from slowapi.util import get_remote_address
+from ..rate_limit import client_address
 from fastapi.responses import StreamingResponse
 
-_limiter = Limiter(key_func=get_remote_address)
+_limiter = Limiter(key_func=client_address)
 _logger = logging.getLogger("autify")
 from typing import List, Optional
 from bson import ObjectId
@@ -326,8 +326,8 @@ async def analyze_evaluation(
     stored = await get_or_migrate_ai_settings()
     if auth.get("role") == "viewer" and not stored.viewer_ai_enabled:
         raise HTTPException(status_code=403, detail="L'uso dell'IA per i profili Viewer è disabilitato a livello globale")
-    if auth.get("role") == "viewer" and body.system_prompt is not None:
-        raise HTTPException(status_code=403, detail="I profili Viewer non sono autorizzati a personalizzare il prompt di sistema")
+    if auth.get("role") != "admin" and body.system_prompt is not None:
+        raise HTTPException(status_code=403, detail="I profili Viewer ed Educatore non sono autorizzati a personalizzare il prompt di sistema")
 
     from ..ai_context import capture_context
     captured = await capture_context(body, (body.system_prompt if auth["role"] == "admin" else None)

@@ -6,6 +6,7 @@ from pymongo.errors import DuplicateKeyError
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, Request, status
 from .database import users_collection, evaluations_collection, patients_collection, ai_analyses_collection, audit_logs_collection
+from .models import ROLES
 
 # ── Configurazione JWT ──────────────────────────────────────────────────────
 
@@ -165,7 +166,7 @@ async def verify_auth(request: Request) -> dict:
                 "code": "password_change_required",
                 "message": "Cambia la password prima di accedere alle altre funzioni.",
             })
-        if user.get("role") not in ("admin", "viewer"):
+        if user.get("role") not in ROLES:
             raise HTTPException(401, "Profilo operatore non valido.")
 
         if (request.method, request.scope["path"]) not in TERMS_EXEMPT_ROUTES:

@@ -216,6 +216,7 @@ export function MultidimensionalView({
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingNoteText, setEditingNoteText] = useState("");
   const mountedRef = useRef(true);
+  const requestedAnalysesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     mountedRef.current = true;
@@ -538,6 +539,25 @@ export function MultidimensionalView({
     });
   }, [patient.id, selectedScale, histories, compareMode]);
 
+  // Il confronto usa la stessa analisi (stessa unità di misura) per ogni data:
+  // carica quella delle valutazioni precedenti solo quando vengono selezionate.
+  useEffect(() => {
+    if (!compareMode) return;
+    for (const id of selectedCompareIds) {
+      if (id in analyses || requestedAnalysesRef.current.has(id)) continue;
+      requestedAnalysesRef.current.add(id);
+      autifyApi
+        .getEvaluationAnalysis(id)
+        .catch(() => null)
+        .then((an) => {
+          requestedAnalysesRef.current.delete(id);
+          if (mountedRef.current) {
+            setAnalyses((prev) => ({ ...prev, [id]: an }));
+          }
+        });
+    }
+  }, [compareMode, selectedCompareIds, analyses]);
+
   const singleScaleProfile = useMemo(() => {
     if (!selectedScale) return null;
     const hist = histories[selectedScale.id] ?? [];
@@ -613,20 +633,11 @@ export function MultidimensionalView({
       for (const prevEval of prevList) {
         if (!selectedSet.has(prevEval.id_valutazione)) continue;
         const prevAn = analyses[prevEval.id_valutazione];
+        // Mai ripiegare sui punteggi grezzi: non sono confrontabili con quelli standard.
+        if (!prevAn?.domini?.length) continue;
         const prevValues: Record<string, number> = {};
-        if (prevAn?.domini?.length) {
-          for (const dom of prevAn.domini) {
-            prevValues[dom.codice] = computeNormalizedDomainPct(dom, kind);
-          }
-        } else {
-          for (const dom of prevEval.domini) {
-            const maxPerItem = kind === "san_martin" ? 4 : 3;
-            const max = Math.max(1, dom.num_domande * maxPerItem);
-            prevValues[dom.codice] = Math.min(
-              100,
-              Math.max(0, Math.round((dom.punteggio_totale / max) * 100))
-            );
-          }
+        for (const dom of prevAn.domini) {
+          prevValues[dom.codice] = computeNormalizedDomainPct(dom, kind);
         }
         const meta = previousEvaluations.find((p) => p.id === prevEval.id_valutazione);
         series.push({
@@ -767,6 +778,16 @@ export function MultidimensionalView({
               {an.percentile != null && (
                 <Badge variant="outline" className="text-[10px] bg-white">
                   {an.percentile}° perc.
+                </Badge>
+              )}
+              {an.totali_pos && (
+                <Badge variant="outline" className="text-[10px] bg-white">
+                  Totale {an.totali_pos.punteggio} / {an.totali_pos.massimo}
+                </Badge>
+              )}
+              {an.avviso_punteggi && (
+                <Badge variant="outline" title={an.avviso_punteggi} className="border-amber-300 text-amber-800 dark:text-amber-300">
+                  Punteggi da verificare
                 </Badge>
               )}
               {an.validation_status === "invalid_or_incomplete" && (
@@ -1132,7 +1153,14 @@ export function MultidimensionalView({
                                         );
                                       }}
                                     />
-                                    <span>{ev.label}</span>
+                                    <span>
+                                      {ev.label}
+                                      {checked && !(ev.id in analyses) && " · caricamento…"}
+                                      {checked &&
+                                        ev.id in analyses &&
+                                        !analyses[ev.id]?.domini?.length &&
+                                        " · non confrontabile"}
+                                    </span>
                                   </label>
                                 );
                               })}

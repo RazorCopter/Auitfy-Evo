@@ -1,11 +1,13 @@
 from .audit import event as audit_event
 """Versioned backups and atomic restore. Never fall back to destructive standalone writes."""
+import asyncio
 import copy
 import hashlib
 import json
 import os
 import re
 import uuid
+import zlib
 from datetime import datetime, timezone
 
 from bson import BSON, json_util
@@ -24,13 +26,16 @@ from .ai.crypto import decrypt_secret, SecretConfigurationError, SecretDecryptio
 from .ai.models import AISettingsStored
 from .database import BACKUP_COLLECTIONS
 from .expiry import utc_date
-from .models import Patient, Evaluation, Scale, AiAnalysis
+from .models import ROLES, Patient, Evaluation, Scale, AiAnalysis
 from .version import APP_VERSION
 from .terms_service import bundled_publications, publish, validate_publication
 
-MAGIC = b"AUTIFY-BACKUP-2\n"
-MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
-MAX_PAYLOAD_BYTES = MAX_ARCHIVE_BYTES - 4096
+# Formato 3: contenuto compresso prima della cifratura e scale ripetute salvate una volta sola.
+MAGIC = b"AUTIFY-BACKUP-3\n"
+MAGIC_2 = b"AUTIFY-BACKUP-2\n"
+AUTHENTICATED_MAGICS = (MAGIC, MAGIC_2)
+MAX_ARCHIVE_BYTES = 64 * 1024 * 1024  # file cifrato, scaricato o caricato
+MAX_PAYLOAD_BYTES = 256 * 1024 * 1024  # contenuto decompresso
 TERMS_COLLECTIONS = {"terms_documents", "terms_acknowledgements"}
 SCHEMA_2_COLLECTIONS = set(BACKUP_COLLECTIONS) - TERMS_COLLECTIONS - {"evaluation_drafts"}
 LEGACY_COLLECTIONS = SCHEMA_2_COLLECTIONS - {"ai_jobs", "notifications"}
@@ -66,15 +71,26 @@ def encrypt_backup(payload):
     key = _key(os.getenv("BACKUP_ENCRYPTION_KEY", ""))
     header = MAGIC + _key_id(key).encode("ascii")
     nonce = os.urandom(12)
-    result = header + nonce + AESGCM(key).encrypt(nonce, payload, header)
+    result = header + nonce + AESGCM(key).encrypt(nonce, zlib.compress(payload, 6), header)
     if len(result) > MAX_ARCHIVE_BYTES:
         raise HTTPException(413, "Backup oltre il limite di 64 MiB; usare la procedura MongoDB per archivi grandi.")
     return result
 
 
+def _decompress(data):
+    """Si ferma al limite: un archivio non può espandersi oltre MAX_PAYLOAD_BYTES."""
+    stream = zlib.decompressobj()
+    payload = stream.decompress(data, MAX_PAYLOAD_BYTES + 1)
+    if len(payload) > MAX_PAYLOAD_BYTES:
+        raise HTTPException(413, "Il contenuto del backup supera il limite supportato di 256 MiB.")
+    if not stream.eof or stream.unused_data:
+        raise ValueError("invalid compressed payload")
+    return payload
+
+
 def decrypt_backup(data):
     try:
-        if data.startswith(MAGIC):
+        if data.startswith(AUTHENTICATED_MAGICS):
             header_size = len(MAGIC) + 16
             header, nonce, ciphertext = data[:header_size], data[header_size:header_size+12], data[header_size+12:]
             previous = json.loads(os.getenv("BACKUP_PREVIOUS_KEYS", "[]"))
@@ -86,7 +102,8 @@ def decrypt_backup(data):
                     continue
                 key = _key(secret)
                 if header[len(MAGIC):] == _key_id(key).encode("ascii"):
-                    return AESGCM(key).decrypt(nonce, ciphertext, header)
+                    payload = AESGCM(key).decrypt(nonce, ciphertext, header)
+                    return _decompress(payload) if data.startswith(MAGIC) else payload
         else:
             # Legacy nonce+ciphertext, encrypted with SHA256(JWT_SECRET_KEY).
             previous = json.loads(os.getenv("LEGACY_BACKUP_JWT_SECRETS", "[]"))
@@ -99,6 +116,8 @@ def decrypt_backup(data):
                     return AESGCM(hashlib.sha256(secret.encode()).digest()).decrypt(data[:12], data[12:], None)
                 except Exception:
                     continue
+    except HTTPException:
+        raise
     except Exception:
         pass
     raise HTTPException(422, "Backup corrotto o chiave non disponibile. Conservare la chiave originale nel keyring di ripristino.")
@@ -106,6 +125,65 @@ def decrypt_backup(data):
 
 def encode_document(document):
     return json_util.dumps(document, json_options=CANONICAL_JSON_OPTIONS, ensure_ascii=False).encode("utf-8")
+
+
+class _SnapshotPool:
+    """Tiene una sola copia di ogni scala storica incorporata nelle valutazioni."""
+
+    def __init__(self):
+        self.snapshots = {}
+        self._recent = {}  # snapshot_hash -> chiave: evita di ricodificare la stessa scala
+
+    def share(self, evaluation):
+        """Restituisce la chiave della scala e i byte che aggiunge all'archivio."""
+        snapshot = evaluation.get("snapshot_scala")
+        if not isinstance(snapshot, dict) or not snapshot:
+            return None, 0
+        marker = snapshot.get("snapshot_hash")
+        known = self._recent.get(marker) if isinstance(marker, str) else None
+        if known and self.snapshots[known] == snapshot:
+            evaluation["snapshot_scala"] = self.snapshots[known]
+            return known, 0
+        encoded = encode_document(snapshot)
+        key = hashlib.sha256(encoded).hexdigest()
+        added = 0 if key in self.snapshots else len(encoded) + 80
+        evaluation["snapshot_scala"] = self.snapshots.setdefault(key, snapshot)
+        if isinstance(marker, str):
+            self._recent[marker] = key
+        return key, added
+
+
+def pack_document(document):
+    """Sostituisce le scale incorporate nelle valutazioni con un riferimento."""
+    pool = _SnapshotPool()
+    evaluations = []
+    for source in document["collections"]["evaluations"]:
+        evaluation = dict(source)
+        key, _ = pool.share(evaluation)
+        if key:
+            evaluation["snapshot_scala"] = {"snapshot_ref": key}
+        evaluations.append(evaluation)
+    return {**document, "scale_snapshots": pool.snapshots,
+            "collections": {**document["collections"], "evaluations": evaluations}}
+
+
+def _unpack_document(document):
+    if "scale_snapshots" not in document:
+        return document
+    snapshots = document.pop("scale_snapshots")
+    collections = document.get("collections")
+    evaluations = collections.get("evaluations") if isinstance(collections, dict) else None
+    if not isinstance(snapshots, dict) or not isinstance(evaluations, list):
+        invalid("Scale storiche del backup non valide.")
+    for evaluation in evaluations:
+        reference = evaluation.get("snapshot_scala") if isinstance(evaluation, dict) else None
+        if isinstance(reference, dict) and set(reference) == {"snapshot_ref"}:
+            key = reference["snapshot_ref"]
+            snapshot = snapshots.get(key) if isinstance(key, str) else None
+            if not isinstance(snapshot, dict):
+                invalid("Valutazione con scala storica mancante nel backup.")
+            evaluation["snapshot_scala"] = snapshot
+    return document
 
 
 def _no_duplicate_keys(pairs):
@@ -119,7 +197,7 @@ def _no_duplicate_keys(pairs):
 
 def decode_document(payload):
     if len(payload) > MAX_PAYLOAD_BYTES:
-        raise HTTPException(413, "Il contenuto del backup supera il limite supportato di 64 MiB.")
+        raise HTTPException(413, "Il contenuto del backup supera il limite supportato di 256 MiB.")
     try:
         raw = json.loads(payload.decode("utf-8-sig"), object_pairs_hook=_no_duplicate_keys)
         if not isinstance(raw, dict):
@@ -128,7 +206,7 @@ def decode_document(payload):
         document = json_util.loads(json.dumps(raw), json_options=CANONICAL_JSON_OPTIONS)
     except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
         invalid("JSON/BSON non valido o ambiguo.")
-    return validate_document(document)
+    return validate_document(_unpack_document(document))
 
 
 def validate_document(document, *, from_database=False):
@@ -218,7 +296,7 @@ def validate_document(document, *, from_database=False):
                 invalid(f"{label}: schema o tipi BSON non validi.")
             if name == "users":
                 password_hash = doc.get("hashed_password")
-                if doc.get("role") not in ("admin", "viewer") or not isinstance(password_hash, str) or not re.fullmatch(r"\$2[aby]\$(0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}", password_hash):
+                if doc.get("role") not in ROLES or not isinstance(password_hash, str) or not re.fullmatch(r"\$2[aby]\$(0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}", password_hash):
                     invalid(f"{label}: ruolo o hash credenziali non valido.")
                 for flag in ("ai_enabled", "is_default", "must_change_password"):
                     if flag in doc and type(doc[flag]) is not bool:
@@ -331,12 +409,19 @@ async def export_archive(db):
     async def collect(session):
         collections = {}
         size = 0
+        pool = _SnapshotPool()
         for name in BACKUP_COLLECTIONS:
             docs = []
             async for doc in db[name].find({}, session=session):
-                size += len(encode_document(doc)) + 2
+                stored = doc
+                if name == "evaluations":
+                    key, added = pool.share(doc)
+                    size += added
+                    if key:
+                        stored = {**doc, "snapshot_scala": {"snapshot_ref": key}}
+                size += len(encode_document(stored)) + 2
                 if size > MAX_PAYLOAD_BYTES - 4096:
-                    raise HTTPException(413, "Archivio oltre 64 MiB; usare la procedura MongoDB per archivi grandi.")
+                    raise HTTPException(413, "Archivio oltre 256 MiB; usare la procedura MongoDB per archivi grandi.")
                 docs.append(doc)
             collections[name] = docs
         return {
@@ -349,15 +434,19 @@ async def export_archive(db):
         document = await session.with_transaction(collect, read_concern=ReadConcern("snapshot"),
                                                  write_concern=WriteConcern("majority"), read_preference=ReadPreference.PRIMARY)
     # Do not hand out a new-format archive that this service cannot restore.
-    payload = encode_document(validate_document(document, from_database=True))
-    if len(payload) > MAX_PAYLOAD_BYTES:
-        raise HTTPException(413, "Archivio oltre il limite supportato.")
-    return encrypt_backup(payload)
+    def build():
+        payload = encode_document(pack_document(validate_document(document, from_database=True)))
+        if len(payload) > MAX_PAYLOAD_BYTES:
+            raise HTTPException(413, "Archivio oltre il limite supportato.")
+        return encrypt_backup(payload)
+
+    # Gli archivi grandi richiedono secondi di calcolo: non bloccare le altre richieste.
+    return await asyncio.to_thread(build)
 
 
 async def restore_document(db, document, username, *, maintenance):
     from .auth import legacy_admin_reset
-    document = validate_document(document)
+    document = await asyncio.to_thread(validate_document, document)
     if not maintenance:
         raise HTTPException(409, "Ripristino disponibile solo dopo riavvio in modalità BACKUP_MAINTENANCE_MODE=true.")
     await require_transactions(db)

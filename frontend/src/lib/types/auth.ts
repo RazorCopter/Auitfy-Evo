@@ -1,4 +1,4 @@
-export type UserRole = "admin" | "viewer";
+export type UserRole = "admin" | "educatore" | "viewer";
 
 export interface AuthSession {
   token: string;

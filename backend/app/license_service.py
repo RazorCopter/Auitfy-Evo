@@ -3,6 +3,7 @@ import functools
 import base64
 import hashlib
 import json
+import logging
 import os
 import secrets
 import time
@@ -19,13 +20,20 @@ from fastapi import HTTPException, status
 from .database import licenses_collection
 from pymongo.errors import DuplicateKeyError
 
+_logger = logging.getLogger("autify")
+
 LICENSE_ID = "autify_license"
 TRIAL_DAYS = 15
 CACHE_HOURS = int(os.getenv("LICENSE_CACHE_HOURS", "24"))
 OFFLINE_GRACE_HOURS = int(os.getenv("LICENSE_OFFLINE_GRACE_HOURS", "72"))
 
 
+# Attesa minima fra due tentativi automatici quando il server licenze non risponde.
+OFFLINE_RETRY_SECONDS = 60
+
 _license_lock = asyncio.Lock()
+_retry_task: asyncio.Task | None = None
+_next_retry_at = 0.0
 _index_lock = asyncio.Lock()
 _index_ready = False
 
@@ -241,6 +249,46 @@ async def _get_license_status(force_remote=False, requested_at=None) -> dict:
     last_validated = _parse_datetime(document.get("last_validated_at"))
     if not force_remote and last_validated and timedelta(0) <= now - last_validated < timedelta(hours=CACHE_HOURS):
         return _serialize(document)
+    if not force_remote and document.get("offline") and last_validated:
+        # Server già risultato irraggiungibile: rispondere subito con lo stato locale e
+        # riprovare in sottofondo, senza far attendere ogni richiesta fino al timeout.
+        _schedule_retry(document)
+        return await _offline_status(document, now)
+    return await _validate_remote(document, now)
+
+
+def _schedule_retry(document: dict) -> None:
+    global _retry_task, _next_retry_at
+    if (_retry_task and not _retry_task.done()) or time.monotonic() < _next_retry_at:
+        return
+    _next_retry_at = time.monotonic() + OFFLINE_RETRY_SECONDS
+    _retry_task = asyncio.create_task(_retry_validation(document))
+
+
+async def _retry_validation(document: dict) -> None:
+    # Senza _license_lock: _store_license scarta l'esito se nel frattempo lo stato è cambiato.
+    try:
+        await _validate_remote(document, utcnow())
+    except Exception as exc:
+        _logger.warning("Nuovo tentativo di validazione licenza non riuscito: %s", type(exc).__name__)
+
+
+async def _offline_status(document: dict, now: datetime) -> dict:
+    last_validated = _parse_datetime(document.get("last_validated_at"))
+    within_grace = last_validated is not None and timedelta(0) <= now - last_validated <= timedelta(hours=OFFLINE_GRACE_HOURS)
+    if within_grace:
+        updates = {"offline": True}
+        message = "Server licenze non raggiungibile: cache offline attiva"
+    else:
+        updates = {"status": "validation_required", "offline": True}
+        message = "Impossibile validare la licenza: periodo offline scaduto"
+    if any(document.get(key) != value for key, value in updates.items()):
+        updates["updated_at"] = now
+        await _store_license(document, updates)
+    return _serialize({**document, **updates}, message=message)
+
+
+async def _validate_remote(document: dict, now: datetime) -> dict:
     try:
         result = await _license_server_call(
             "/v1/validate",
@@ -261,14 +309,7 @@ async def _get_license_status(force_remote=False, requested_at=None) -> dict:
         await _store_license(document, updates)
         return _serialize({**document, **updates})
     except (httpx.HTTPError, RuntimeError, ValueError, KeyError, json.JSONDecodeError, InvalidTag):
-        within_grace = last_validated is not None and timedelta(0) <= now - last_validated <= timedelta(hours=OFFLINE_GRACE_HOURS)
-        if within_grace:
-            updates = {"offline": True, "updated_at": now}
-            await _store_license(document, updates)
-            return _serialize({**document, **updates}, message="Server licenze non raggiungibile: cache offline attiva")
-        updates = {"status": "validation_required", "offline": True, "updated_at": now}
-        await _store_license(document, updates)
-        return _serialize({**document, **updates}, message="Impossibile validare la licenza: periodo offline scaduto")
+        return await _offline_status(document, now)
 
 
 @serialized_license

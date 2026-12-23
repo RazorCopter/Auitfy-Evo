@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..auth import verify_auth
 from ..database import database
+from ..models import ROLES
 from ..terms_service import ORDER, acknowledge, applicable, log_required, operator_status, validate_publication
 
 router = APIRouter(prefix="/terms", tags=["Termini e Condizioni"])
@@ -62,7 +63,7 @@ async def registry():
         raise HTTPException(503, "Termini ufficiali non disponibili.")
     rows = []
     operators = {str(user["_id"]): user async for user in database.users.find(
-        {"role": {"$in": ["admin", "viewer"]}}, {"username": True, "role": True})}
+        {"role": {"$in": list(ROLES)}}, {"username": True, "role": True})}
     records = await database.terms_acknowledgements.find({}, {"_id": False}).sort(
         [("acknowledged_at", -1), ("_id", -1)]).to_list(None)
     latest = {}

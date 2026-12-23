@@ -381,7 +381,8 @@ def setup_mock_db(mock_patients, mock_scales, mock_evaluations, mock_users):
     database = MockDatabase(patients=mock_patients_coll, evaluations=mock_evals_coll,
                             scales=mock_scales_coll, users=mock_users_coll, settings=mock_settings_coll,
                             audit_logs=mock_audit_logs_coll, ai_jobs=mock_ai_jobs_coll,
-                            notifications=mock_notifications_coll, ai_analyses=mock_ai_analyses_coll)
+                            notifications=mock_notifications_coll, ai_analyses=mock_ai_analyses_coll,
+                            evaluation_drafts=MockCollection("evaluation_drafts", []))
 
     async def atomic(callback):
         return await callback(None)

@@ -1220,7 +1220,7 @@
         }
       },
       "tabella_B_indice_qdv": {
-        "descrizione": "Conversione della somma degli 8 punteggi standard (range 8-160) in Indice di Qualità della Vita (media 100, DS 15) e percentile. I valori sono riportati alle pagine 58-59.",
+        "descrizione": "Conversione della somma degli 8 punteggi standard (la tabella del manuale parte da 16) in Indice di Qualità della Vita (media 100, DS 15) e percentile. I valori sono riportati alle pagine 58-59.",
         "conversione": {
           "122": { "indice": 132, "perc": 98 },
           "121": { "indice": 131, "perc": 98 },
@@ -1328,15 +1328,7 @@
           "19": { "indice": 54, "perc": "<1" },
           "18": { "indice": 53, "perc": "<1" },
           "17": { "indice": 52, "perc": "<1" },
-          "16": { "indice": 52, "perc": "<1" },
-          "15": { "indice": 25, "perc": "<1" },
-          "14": { "indice": 24, "perc": "<1" },
-          "13": { "indice": 23, "perc": "<1" },
-          "12": { "indice": 22, "perc": "<1" },
-          "11": { "indice": 21, "perc": "<1" },
-          "10": { "indice": 20, "perc": "<1" },
-          "9": { "indice": 19, "perc": "<1" },
-          "8": { "indice": 18, "perc": "<1" }
+          "16": { "indice": 52, "perc": "<1" }
         }
       }
     },

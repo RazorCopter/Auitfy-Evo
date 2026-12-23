@@ -49,6 +49,7 @@ import {
 
 interface UsersViewProps {
   isAdmin: boolean;
+  canCompile: boolean;
   initialSearch?: string | null;
   initialSemanticFilter?: SemanticPatientFilter | null;
   onOpenMultidimensional: (patient: Patient) => void;
@@ -102,6 +103,7 @@ const SEMANTIC_FILTERS: { id: SemanticPatientFilter; label: string; tone: string
 
 export function UsersView({
   isAdmin,
+  canCompile,
   initialSearch = null,
   initialSemanticFilter = null,
   onOpenMultidimensional,
@@ -313,16 +315,18 @@ export function UsersView({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportCsv}
-            disabled={exportingCsv}
-            className="gap-1.5 rounded-xl bg-card font-semibold"
-          >
-            <Download className="h-4 w-4" />
-            {exportingCsv ? "Esportazione..." : "Esporta CSV"}
-          </Button>
+          {isAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={exportingCsv}
+              className="gap-1.5 rounded-xl bg-card font-semibold"
+            >
+              <Download className="h-4 w-4" />
+              {exportingCsv ? "Esportazione..." : "Esporta CSV"}
+            </Button>
+          )}
           {isAdmin && (
             <Button
               size="sm"
@@ -601,17 +605,19 @@ export function UsersView({
                       <Activity className="h-3.5 w-3.5" />
                       Profilo
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        onStartEvaluation(p, scales[0]?.id)
-                      }
-                      className="gap-1.5 rounded-xl bg-white/80 text-xs font-semibold hover:bg-white"
-                    >
-                      <FilePlus2 className="h-3.5 w-3.5" />
-                      Valuta
-                    </Button>
+                    {canCompile && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          onStartEvaluation(p, scales[0]?.id)
+                        }
+                        className="gap-1.5 rounded-xl bg-white/80 text-xs font-semibold hover:bg-white"
+                      >
+                        <FilePlus2 className="h-3.5 w-3.5" />
+                        Valuta
+                      </Button>
+                    )}
                   </div>
                   {isAdmin && (
                     <div className="flex items-center gap-1">

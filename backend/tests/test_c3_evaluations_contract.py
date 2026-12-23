@@ -298,7 +298,7 @@ async def test_c3_08_duplicate_evaluation_id_409(pos_scale_data):
     with patch("app.routers.evaluations.patients_collection.find_one", AsyncMock(return_value=mock_patient)), \
          patch("app.routers.evaluations.scales_collection.find_one", AsyncMock(return_value=pos_scale_data)), \
          patch("app.routers.evaluations.database", mock_db_obj), \
-         patch("app.routers.evaluations.require_answers", return_value=[{"codice_domanda": first_q, "punteggio": 2}]), \
+         patch("app.routers.evaluations.require_new_answers", return_value=[{"codice_domanda": first_q, "punteggio": 2}]), \
          patch("app.routers.evaluations.touch_patient", new_callable=AsyncMock), \
          patch("app.routers.evaluations.atomic", side_effect=fake_atomic_dup):
 

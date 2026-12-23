@@ -1,5 +1,16 @@
 import type { AuthSession, UserRole } from "@/lib/types";
 
+export const ROLE_LABELS: Record<UserRole, string> = {
+  admin: "Amministratore",
+  educatore: "Educatore",
+  viewer: "Viewer",
+};
+
+/** Chi può compilare valutazioni e gestire le proprie bozze. */
+export function canCompile(role: UserRole): boolean {
+  return role === "admin" || role === "educatore";
+}
+
 const AUTH_KEYS = [
   "jwt_token",
   "auth_role",
@@ -51,7 +62,8 @@ export function getAuthSession(): AuthSession | null {
     const token = window.sessionStorage.getItem("jwt_token");
     if (!token) return null;
     const roleRaw = window.sessionStorage.getItem("auth_role") ?? "viewer";
-    const role: UserRole = roleRaw === "admin" ? "admin" : "viewer";
+    const role: UserRole =
+      roleRaw === "admin" || roleRaw === "educatore" ? roleRaw : "viewer";
     const username = window.sessionStorage.getItem("auth_username") ?? "";
     const ai_enabled = window.sessionStorage.getItem("ai_enabled") === "true";
     const must_change_password =
