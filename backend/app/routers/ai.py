@@ -18,6 +18,8 @@ import httpx
 from ..models import Scale, Evaluation, Patient, PaginatedPatients, AppSettings, Section, Question, Option, DOMINI_POS, AggregatedEvaluation, EvaluationUpdateRequest, AiAnalysis, AiAnalysisCreate, AiAnalysisUpdate, AiAnalysisRequest, AiPdfRequest, UserCreate, UserUpdate, AuditLogCreate, AuditLogResponse
 from ..database import evaluations_collection, settings_collection, patients_collection, scales_collection, users_collection, ai_analyses_collection, audit_logs_collection, ai_jobs_collection, notifications_collection
 from ..pdf_generator import generate_evaluation_pdf, generate_ai_analysis_pdf
+from ..analytics import compute_psychometric_analysis
+from ..report_charts import build_charts
 from ..analytics import compute_psychometric_analysis, compute_direct_scores, build_domain_map, calcola_punteggi_sis
 from datetime import datetime, timezone, timedelta
 import json
@@ -148,9 +150,26 @@ async def saved_analysis_pdf(id_analysis: str):
     approved = report.get("review_status") == "approved" and report.get("reviewed_report_hash") == text_hash(report["report"])
     label = "Relazione revisionata e approvata" if approved else "BOZZA - da sottoporre a revisione educativa"
     provenance = report.get("provenance") or {}
-    sources = ", ".join(report.get("evaluations_used", [])) or "nessuna valutazione selezionata"
-    header = f"{label}\n\nFonti: {sources}\n\nProvenienza: {provenance.get('status', 'legacy_non_attestata')}\n\n"
-    pdf = await render_pdf(generate_ai_analysis_pdf, parent, header + report["report"])
+    scored, sources = [], []
+    for ident in report.get("evaluations_used", []):
+        ev = await database.evaluations.find_one({"id_valutazione": ident, "id_paziente": report["id_paziente"]})
+        if not ev or not ev.get("snapshot_scala"):
+            sources.append("valutazione non più disponibile")
+            continue
+        when = ev.get("data_compilazione")
+        day = when.date() if isinstance(when, datetime) else None
+        sources.append(f"{ev['snapshot_scala'].get('nome') or 'Scala'}" + (f" del {day:%d/%m/%Y}" if day else ""))
+        # Solo per le relazioni create prima dei grafici: le nuove li conservano.
+        if "charts" not in provenance:
+            try:
+                analysis = compute_psychometric_analysis(ev.get("risposte", []), ev["snapshot_scala"])
+            except (HTTPException, ValueError, TypeError, KeyError):
+                continue
+            if not analysis.get("validation_message"):
+                scored.append((ev.get("id_scala"), day.isoformat() if day else None, ev["snapshot_scala"], analysis))
+    preamble = [label, "Fonti: " + ("; ".join(sources) or "nessuna valutazione selezionata")]
+    charts = provenance["charts"] if "charts" in provenance else build_charts(scored)
+    pdf = await render_pdf(generate_ai_analysis_pdf, parent, report["report"], charts, preamble)
     return StreamingResponse(io.BytesIO(pdf), media_type="application/pdf",
                              headers={"Content-Disposition": 'attachment; filename="relazione.pdf"', "Cache-Control": "no-store"})
 

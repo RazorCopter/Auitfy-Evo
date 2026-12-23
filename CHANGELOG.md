@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.18.8] - 2026-12-23 (Autify-Evo — Grafici nel PDF della Relazione)
+
+### Added
+- **Grafici nel PDF della relazione IA:** un grafico per ogni scala, disegnato da Autify dai punteggi calcolati (non dall'IA), con il confronto con la rilevazione precedente della stessa scala quando è tra le fonti. Vale anche per le relazioni già salvate.
+
+### Changed
+- L'intestazione del PDF elenca le fonti con nome della scala e data al posto dei codici interni.
+
+### Fixed
+- **Massimo dei punteggi inviato all'IA:** senza il massimo l'IA lo inventava, e nelle aree sì/no un punteggio pieno poteva essere letto come una difficoltà.
+
 ## [5.18.7] - 2026-12-23 (Autify-Evo — Attesa dell'Analisi IA)
 
 ### Changed

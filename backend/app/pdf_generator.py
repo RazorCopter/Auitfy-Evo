@@ -13,6 +13,7 @@ import matplotlib
 matplotlib.use('Agg')
 from matplotlib.figure import Figure
 from .pdf_service import serialized_pdf, xml_text
+from .report_charts import chart_flowables
 import numpy as np
 
 from reportlab.lib.pagesizes import A4
@@ -1689,7 +1690,8 @@ def _parse_markdown_to_flowables(text: str, styles) -> list:
     return flowables
 
 @serialized_pdf
-def generate_ai_analysis_pdf(patient: dict, report: str) -> bytes:
+def generate_ai_analysis_pdf(patient: dict, report: str, charts: Optional[list] = None,
+                             preamble: Optional[list] = None) -> bytes:
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
         buffer, pagesize=A4,
@@ -1715,6 +1717,10 @@ def generate_ai_analysis_pdf(patient: dict, report: str) -> bytes:
     story.append(Paragraph(f"<b>Data Generazione:</b> {data_str}", patient_info_style))
     story.append(HRFlowable(width="100%", thickness=1, color=BORDER, spaceBefore=10, spaceAfter=20))
     
+    for line in preamble or []:
+        story.append(Paragraph(xml_text(line), styles['Normal']))
+        story.append(Spacer(1, 6))
+    story.extend(chart_flowables(charts, styles))
     story.extend(_parse_markdown_to_flowables(report, styles))
     
     def add_footer(canvas, doc):

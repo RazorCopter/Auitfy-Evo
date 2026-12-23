@@ -1,6 +1,6 @@
 {
   "name": "autify-evo-frontend",
-  "version": "5.18.7",
+  "version": "5.18.8",
   "private": true,
   "scripts": {
     "dev": "next dev",

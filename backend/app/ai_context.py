@@ -10,6 +10,7 @@ from .database import database as db
 from .transactions import atomic, touch_patient
 from .evaluation_contract import resolve_scale, scale_snapshot, require_answers
 from .analytics import compute_psychometric_analysis
+from .report_charts import build_charts, with_maxima
 from .version import APP_VERSION
 from .document_text import extract_text
 from .anonymizer import ENGINE, AnonymizationUnavailable, Registry, leaks, mask
@@ -103,6 +104,7 @@ async def capture_context(body, system_prompt, *, preview=False):
             raise HTTPException(404, "Utente attivo non disponibile")
         await touch_patient(body.id_paziente, session, active=True, expected_id=parent["_id"])
         inputs, sources, reports, report_sources, report_titles = [], [], [], [], []
+        scored = []
         for index, ident in enumerate(ids, 1):
             ev = await db.evaluations.find_one({"id_valutazione": ident, "id_paziente": body.id_paziente}, session=session)
             if not ev or not ev.get("snapshot_scala"):
@@ -121,8 +123,9 @@ async def capture_context(body, system_prompt, *, preview=False):
             item = {"riferimento": f"V{index}", "data_valutazione": timestamp,
                     "scala": {"id": ev["id_scala"], "nome": snapshot.get("nome"),
                               "provenienza": snapshot.get("snapshot_provenance", "original")},
-                    "risposte": scores, "analisi": analysis}
+                    "risposte": scores, "analisi": with_maxima(analysis, snapshot)}
             inputs.append(item)
+            scored.append((ev["id_scala"], timestamp if isinstance(timestamp, str) else None, snapshot, analysis))
             sources.append({"id": ident, "scale_id": ev["id_scala"], "input_hash": digest(item),
                             "snapshot_hash": scale_snapshot(snapshot)["snapshot_hash"],
                             "snapshot_provenance": snapshot.get("snapshot_provenance", "original")})
@@ -139,9 +142,9 @@ async def capture_context(body, system_prompt, *, preview=False):
             written = previous.get("timestamp")
             report_titles.append(f"Relazione del {written:%d/%m/%Y}" if isinstance(written, datetime) else f"Relazione precedente {index}")
             report_sources.append({"id": ident, "report_hash": report_hash})
-        return parent, inputs, sources, reports, report_sources, report_titles
+        return parent, inputs, sources, reports, report_sources, report_titles, build_charts(scored)
 
-    parent, inputs, sources, reports, report_sources, report_titles = await atomic(collect)
+    parent, inputs, sources, reports, report_sources, report_titles, charts = await atomic(collect)
     notes = (body.notes or "").strip() or None
     registry = await known_people(parent)
     try:
@@ -164,6 +167,8 @@ async def capture_context(body, system_prompt, *, preview=False):
     provenance = {"schema_version": 1, "status": "canonical", "captured_at": datetime.now(timezone.utc),
                   "app_version": APP_VERSION, "prompt_version": PROMPT_VERSION,
                   "evaluations": sources, "history_reports": report_sources,
+                  # Numeri dei grafici del PDF: restano in Autify, coerenti con la relazione.
+                  "charts": charts,
                   "input_hash": prompt_hash, "system_prompt_hash": text_hash(effective_system),
                   # The original document stays here: only its hash is kept and only its masked text is sent.
                   "attachment_hash": hashlib.sha256(base64.b64decode(body.attachment.data_base64)).hexdigest() if body.attachment else None,
