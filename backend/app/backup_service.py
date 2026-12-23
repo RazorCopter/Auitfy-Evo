@@ -486,7 +486,7 @@ async def restore_document(db, document, username, *, maintenance):
             if job["status"] in ("pending", "running"):
                 job.update(status="failed", completed_at=datetime.now(timezone.utc),
                            error_message="Elaborazione interrotta dal ripristino; riavviare esplicitamente.")
-            for transient_field in ("attachment", "user_prompt", "system_prompt"):
+            for transient_field in ("attachment", "user_prompt", "system_prompt", "token_table_encrypted"):
                 job.pop(transient_field, None)
         publication_actions = ["TERMS_PUBLISHED", "TERMS_ARCHIVED", "TERMS_VERSION_CHANGED"]
         restored_events = {(log["azione"], log.get("target_id")) for log in incoming["audit_logs"]

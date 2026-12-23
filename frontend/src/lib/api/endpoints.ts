@@ -6,6 +6,7 @@ import {
 import type {
   AIAnalyzeRequest,
   AIAnalyzeResponse,
+  AIPreviewResponse,
   AICapabilities,
   AIDiscoverModelsResponse,
   AIJobDetail,
@@ -328,6 +329,12 @@ export const autifyApi = {
         method: "POST",
       }
     ),
+
+  previewAiText: (payload: AIAnalyzeRequest) =>
+    apiRequest<AIPreviewResponse>("/api/admin/ai/preview", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   analyzeWithAi: (payload: AIAnalyzeRequest) =>
     apiRequest<AIAnalyzeResponse>("/api/admin/ai/analyze", {

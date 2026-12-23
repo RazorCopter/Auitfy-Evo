@@ -266,7 +266,7 @@ def test_c2_12_viewer_and_admin_ai_matrix(c2_client, setup_mock_db):
         "evaluations_used": [],
         "provenance": {},
         "user_prompt": "user prompt",
-        "attachment": None,
+        "token_table": {},
     }
 
     # Case 1: Viewer with personal ON and global ON -> 202

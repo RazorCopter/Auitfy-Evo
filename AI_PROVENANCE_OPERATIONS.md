@@ -18,6 +18,14 @@ Note aggiunte, allegati e report selezionati sono contenuti liberi esplicitament
 
 Il contesto è serializzato come JSON dati, separato dal system prompt; un'istruzione aggiuntiva richiede di trattare note/report/allegati come dati e di produrre una bozza educativa. È una mitigazione dell'iniezione di istruzioni, non una garanzia assoluta sul comportamento del modello. Il viewer continua a non poter fornire override del system prompt.
 
+## Anonimizzazione (dalla 5.18.0)
+
+Sostituisce, dove differisce, quanto scritto sopra su note, allegati e report. `document_text.py` estrae il testo in locale; il file originale non viene accodato né inviato, ne resta solo l'hash. `anonymizer.py` maschera note, testo dell'allegato e report precedenti con sigle `[TIPO_n]`; sui dati strutturati e sul prompt di sistema oscura solo i nomi dell'utente. Un controllo finale blocca l'invio se resta il nome completo o un codice fiscale. Se il motore non è disponibile la richiesta fallisce (503): non esiste invio del testo originale come ripiego.
+
+`POST /ai/preview` restituisce il testo mascherato e `preview_hash`; `POST /ai/analyze` ricalcola il testo e risponde 409 se l'hash manca o non coincide. La tabella sigla-valore sta nel job, cifrata con `AI_SETTINGS_ENCRYPTION_KEY` (`token_table_encrypted`), e viene rimossa a fine elaborazione, al bootstrap e al ripristino. Il worker rifiuta job con allegato o senza tabella. Le sigle sconosciute nella risposta restano visibili e sono elencate in `provenance.unresolved_codes`.
+
+Limiti: soprannomi, errori di scrittura e descrizioni che rendono riconoscibile una persona possono sfuggire. È pseudonimizzazione, non anonimato: i dati restano personali.
+
 ## Provenienza persistita
 
 Job e relazione generata conservano provenance: versione schema/app/prompt, timestamp cattura, ID fonti, hash SHA256 degli input selezionati e degli snapshot, origine snapshot legacy/original, hash del testo JSON effettivo, del system prompt effettivo e dei bytes dell'allegato. Il digest strutturato usa BSON Extended JSON ordinato per chiavi; i digest di prompt/testo usano bytes UTF-8. Un hash consente confronto con un contenuto disponibile, non permette di ricostruirlo.

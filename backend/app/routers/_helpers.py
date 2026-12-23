@@ -62,6 +62,7 @@ async def verify_auth(request: Request) -> dict:
         not in (
             "/api/admin/evaluations/ai-analysis-pdf",
             "/api/admin/ai/analyze",
+            "/api/admin/ai/preview",
             "/api/admin/auth/login",
             "/api/admin/auth/refresh",
             "/api/admin/auth/change-password",

@@ -21,8 +21,10 @@ import {
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
 import type {
+  AIAnalyzeRequest,
   AIAttachment,
   AICapabilities,
+  AIPreviewResponse,
   AggregatedEvaluation,
   AiAnalysis,
   Patient,
@@ -45,6 +47,7 @@ import HoldButton from "@/components/kokonutui/hold-button";
 import AILoadingState, { type AgentStep } from "@/components/kokonutui/ai-loading";
 import { getAuthSession } from "@/lib/auth/session";
 import { EvaluationDetailView } from "@/components/evaluation-detail/EvaluationDetailView";
+import { AnonymizationPreview } from "@/components/multidimensional/AnonymizationPreview";
 import { DocumentReaderView } from "@/components/reader/DocumentReaderView";
 import { AutifyParticleLoader } from "@/components/shared/AutifyParticleLoader";
 import { Button } from "@/components/ui/button";
@@ -52,6 +55,12 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 function getShortScaleLabel(sc: Scale): string {
   const n = sc.nome.toLowerCase();
@@ -64,6 +73,10 @@ function getShortScaleLabel(sc: Scale): string {
   if (n.includes("funzioni di base") || n.includes("oso") || id.includes("oso")) return "OSO";
   return sc.nome;
 }
+
+const ATTACHMENT_EXTENSIONS = ["pdf", "docx", "txt", "csv"];
+// Il server accetta richieste fino a 10 MB e l'allegato codificato pesa un terzo in più.
+const MAX_ATTACHMENT_MB = 7;
 
 interface MultidimensionalViewProps {
   patient: Patient;
@@ -214,7 +227,12 @@ export function MultidimensionalView({
   const [selectedHistoryIds, setSelectedHistoryIds] = useState<string[]>([]);
   const [aiNotes, setAiNotes] = useState("");
   const [attachment, setAttachment] = useState<AIAttachment | null>(null);
-  const [externalConfirmed, setExternalConfirmed] = useState(false);
+  const [attachmentTipOpen, setAttachmentTipOpen] = useState(false);
+  const attachmentTipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [preview, setPreview] = useState<AIPreviewResponse | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [maskTerms, setMaskTerms] = useState<string[]>([]);
+  const [keepTerms, setKeepTerms] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
@@ -227,6 +245,7 @@ export function MultidimensionalView({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (attachmentTipTimer.current) clearTimeout(attachmentTipTimer.current);
     };
   }, []);
 
@@ -327,47 +346,88 @@ export function MultidimensionalView({
       setAttachment(null);
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("L'allegato supera il limite massimo di 10 MB.");
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    if (!ATTACHMENT_EXTENSIONS.includes(ext)) {
+      toast.error(
+        "Si possono allegare solo PDF con testo, Word (.docx), TXT o CSV. Foto e scansioni non si possono anonimizzare."
+      );
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_MB * 1024 * 1024) {
+      toast.error(`L'allegato supera il limite massimo di ${MAX_ATTACHMENT_MB} MB.`);
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       const result = String(reader.result ?? "");
       const base64 = result.includes(",") ? result.split(",")[1] : result;
-      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
       setAttachment({
         filename: file.name,
         extension: ext,
-        mime_type: file.type || undefined,
         data_base64: base64,
       });
+      setAttachmentTipOpen(true);
+      if (attachmentTipTimer.current) clearTimeout(attachmentTipTimer.current);
+      attachmentTipTimer.current = setTimeout(
+        () => setAttachmentTipOpen(false),
+        8000
+      );
     };
     reader.readAsDataURL(file);
   };
 
-  const handleRunAi = async () => {
+  const buildAiRequest = (
+    mask: string[],
+    keep: string[]
+  ): AIAnalyzeRequest => ({
+    id_paziente: patient.id,
+    evaluation_ids: selectedEvalIds,
+    history_report_ids: selectedHistoryIds,
+    external_content_confirmed: false,
+    notes: aiNotes.trim() || undefined,
+    attachment: attachment ?? undefined,
+    mask_terms: mask,
+    keep_terms: keep,
+  });
+
+  const loadPreview = async (mask: string[], keep: string[]) => {
+    setPreviewing(true);
+    try {
+      setPreview(await autifyApi.previewAiText(buildAiRequest(mask, keep)));
+      setMaskTerms(mask);
+      setKeepTerms(keep);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Impossibile preparare il testo anonimizzato."
+      );
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const handleGenerate = async () => {
     if (selectedEvalIds.length === 0) {
       toast.warning("Seleziona almeno una valutazione fonte.");
       return;
     }
-    const hasExternal = Boolean(aiNotes.trim() || attachment);
-    if (hasExternal && !externalConfirmed) {
-      toast.warning(
-        "Conferma l'invio di note o allegati liberi al provider IA prima di procedere."
-      );
+    // I testi liberi partono solo dopo aver controllato l'anteprima anonimizzata.
+    if (aiNotes.trim() || attachment || selectedHistoryIds.length > 0) {
+      await loadPreview([], []);
       return;
     }
+    await handleRunAi();
+  };
 
+  const handleRunAi = async (previewHash?: string) => {
+    setPreview(null);
     setAnalyzing(true);
     try {
       const res = await autifyApi.analyzeWithAi({
-        id_paziente: patient.id,
-        evaluation_ids: selectedEvalIds,
-        history_report_ids: selectedHistoryIds,
-        external_content_confirmed: hasExternal ? externalConfirmed : true,
-        notes: aiNotes.trim() || undefined,
-        attachment: attachment ?? undefined,
+        ...buildAiRequest(maskTerms, keepTerms),
+        external_content_confirmed: Boolean(previewHash),
+        preview_hash: previewHash,
       });
 
       if (res.job_id) {
@@ -1376,19 +1436,43 @@ export function MultidimensionalView({
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-white/80 px-3 py-1.5 text-xs font-semibold hover:bg-white">
-                      <Paperclip className="h-3.5 w-3.5" />
-                      <span>
-                        {attachment?.filename ?? "Allega documento (max 10MB)"}
-                      </span>
-                      <input
-                        type="file"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleAttachmentChange(e.target.files?.[0] ?? null)
-                        }
-                      />
-                    </label>
+                    <TooltipProvider>
+                      <Tooltip
+                        open={attachmentTipOpen}
+                        onOpenChange={setAttachmentTipOpen}
+                      >
+                        <TooltipTrigger asChild>
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-white/80 px-3 py-1.5 text-xs font-semibold hover:bg-white">
+                            <Paperclip className="h-3.5 w-3.5" />
+                            <span>
+                              {attachment?.filename ??
+                                `Allega PDF, Word, TXT o CSV (max ${MAX_ATTACHMENT_MB} MB)`}
+                            </span>
+                            <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                            <input
+                              type="file"
+                              accept=".pdf,.docx,.txt,.csv"
+                              className="sr-only"
+                              onChange={(e) => {
+                                handleAttachmentChange(
+                                  e.target.files?.[0] ?? null
+                                );
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="top"
+                          sideOffset={6}
+                          className="max-w-72"
+                        >
+                          I dati del documento vengono anonimizzati prima
+                          dell&apos;invio all&apos;IA e il file originale non parte.
+                          Potrai controllare il testo prima di confermare.
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
                     {attachment && (
                       <button
                         type="button"
@@ -1400,26 +1484,30 @@ export function MultidimensionalView({
                     )}
                   </div>
 
-                  {(aiNotes.trim() || attachment) && (
-                    <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-semibold text-amber-900 cursor-pointer">
-                      <Checkbox
-                        checked={externalConfirmed}
-                        onCheckedChange={(v) => setExternalConfirmed(Boolean(v))}
-                      />
-                      <span>
-                        Confermo l&apos;invio delle note/allegati liberi al
-                        provider IA configurato.
-                      </span>
-                    </label>
+                  {preview && (
+                    <AnonymizationPreview
+                      preview={preview}
+                      maskTerms={maskTerms}
+                      keepTerms={keepTerms}
+                      busy={previewing}
+                      onTermsChange={loadPreview}
+                      onCancel={() => setPreview(null)}
+                      onConfirm={() => handleRunAi(preview.preview_hash)}
+                    />
                   )}
 
                   <Button
-                    onClick={handleRunAi}
-                    disabled={capabilities !== null && !capabilities.can_analyze}
+                    onClick={handleGenerate}
+                    disabled={
+                      previewing ||
+                      (capabilities !== null && !capabilities.can_analyze)
+                    }
                     className="w-full gap-2 rounded-xl font-bold"
                   >
                     <Sparkles className="h-4 w-4" />
-                    Genera Relazione Educativa IA
+                    {previewing
+                      ? "Preparo il testo anonimizzato..."
+                      : "Genera Relazione Educativa IA"}
                   </Button>
                 </>
               )}

@@ -193,7 +193,7 @@ def test_viewer_ai_policy_enforcement(setup_mock_db):
         "evaluations_used": [],
         "provenance": {},
         "user_prompt": "user prompt",
-        "attachment": None,
+        "token_table": {},
     }
     with patch("app.routers.settings.settings_collection", mock_coll), \
          patch("app.routers.ai.settings_collection", mock_coll), \

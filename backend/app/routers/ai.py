@@ -5,7 +5,7 @@ from ..job_worker import enqueue
 from ..transactions import atomic, touch_patient
 from ..database import database
 import logging
-from fastapi import APIRouter, HTTPException, status, UploadFile, File, Header, Depends, Request, Query
+from fastapi import APIRouter, HTTPException, status, UploadFile, File, Header, Depends, Request, Response, Query
 from slowapi import Limiter
 from ..rate_limit import client_address
 from fastapi.responses import StreamingResponse
@@ -38,11 +38,13 @@ from ..ai import (
     AIAnalyzeRequest,
     AIAnalyzeResponse,
     AIAttachment,
+    AIPreviewResponse,
     AIJobDetail,
     AINotification,
     AINotificationUnreadCount,
     DEFAULT_SYSTEM_PROMPT,
     decrypt_secret,
+    encrypt_secret,
     resolve_secret,
     resolve_custom_headers,
 )
@@ -313,6 +315,32 @@ def _owner_filter(auth: dict) -> dict:
             "owner_account_id": {"$in": [auth.get("account_id"), None]}}
 
 
+async def _authorised_prompt(body, auth):
+    if not auth.get("ai_enabled", False):
+        raise HTTPException(status_code=403, detail="Non sei abilitato all'uso dell'IA")
+    stored = await get_or_migrate_ai_settings()
+    if auth.get("role") == "viewer" and not stored.viewer_ai_enabled:
+        raise HTTPException(status_code=403, detail="L'uso dell'IA per i profili Viewer è disabilitato a livello globale")
+    if auth.get("role") != "admin" and body.system_prompt is not None:
+        raise HTTPException(status_code=403, detail="I profili Viewer ed Educatore non sono autorizzati a personalizzare il prompt di sistema")
+    return (body.system_prompt if auth["role"] == "admin" else None) or stored.system_prompt or DEFAULT_SYSTEM_PROMPT
+
+
+@admin_router.post("/ai/preview", response_model=AIPreviewResponse, tags=["Admin - AI Analyses"])
+@_limiter.limit("60/minute")
+async def preview_anonymised_text(
+    request: Request,
+    response: Response,
+    body: AIAnalyzeRequest,
+    auth: dict = Depends(verify_auth),
+):
+    """Testo anonimizzato esattamente come partirebbe. Non salva nulla e non contatta il provider."""
+    from ..ai_context import capture_context
+    captured = await capture_context(body, await _authorised_prompt(body, auth), preview=True)
+    response.headers["Cache-Control"] = "no-store"
+    return captured["preview"]
+
+
 @admin_router.post("/ai/analyze", response_model=AIAnalyzeResponse, status_code=status.HTTP_202_ACCEPTED, tags=["Admin - AI Analyses"])
 @_limiter.limit("20/minute")
 async def analyze_evaluation(
@@ -321,18 +349,8 @@ async def analyze_evaluation(
     auth: dict = Depends(verify_auth),
 ):
     """Valida la richiesta, persiste il job e restituisce immediatamente HTTP 202."""
-    if not auth.get("ai_enabled", False):
-        raise HTTPException(status_code=403, detail="Non sei abilitato all'uso dell'IA")
-
-    stored = await get_or_migrate_ai_settings()
-    if auth.get("role") == "viewer" and not stored.viewer_ai_enabled:
-        raise HTTPException(status_code=403, detail="L'uso dell'IA per i profili Viewer è disabilitato a livello globale")
-    if auth.get("role") != "admin" and body.system_prompt is not None:
-        raise HTTPException(status_code=403, detail="I profili Viewer ed Educatore non sono autorizzati a personalizzare il prompt di sistema")
-
     from ..ai_context import capture_context
-    captured = await capture_context(body, (body.system_prompt if auth["role"] == "admin" else None)
-                                     or stored.system_prompt or DEFAULT_SYSTEM_PROMPT)
+    captured = await capture_context(body, await _authorised_prompt(body, auth))
     patient_id = body.id_paziente
     patient_name = captured["patient_name"] or "Utente"
     username = auth["username"]
@@ -356,7 +374,7 @@ async def analyze_evaluation(
         "provenance": captured["provenance"],
         "user_prompt": captured["user_prompt"],
         "system_prompt": captured["system_prompt"],
-        "attachment": captured["attachment"],
+        "token_table_encrypted": encrypt_secret(json.dumps(captured["token_table"], ensure_ascii=False)),
     })
     return AIAnalyzeResponse(
         id=job_id, job_id=job_id, status="pending", id_paziente=patient_id,

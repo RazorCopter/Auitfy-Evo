@@ -109,6 +109,24 @@ export interface AIAnalyzeRequest {
   external_content_confirmed: boolean;
   notes?: string;
   attachment?: AIAttachment;
+  mask_terms?: string[];
+  keep_terms?: string[];
+  preview_hash?: string;
+}
+
+export interface AIMaskedItem {
+  codice: string;
+  tipo: string;
+  valore: string;
+  occorrenze: number;
+  ripristinabile: boolean;
+}
+
+export interface AIPreviewResponse {
+  preview_hash: string;
+  sections: { titolo: string; testo: string }[];
+  items: AIMaskedItem[];
+  warnings: string[];
 }
 
 export interface AIAnalyzeResponse {

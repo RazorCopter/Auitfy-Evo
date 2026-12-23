@@ -2,7 +2,7 @@
 
 > **Distribuzione v5.8.0 — Termini e Condizioni:** le pubblicazioni ufficiali sono distribuite in `backend/app/terms_bundle` e conservate in `terms_documents`. Le conferme persistono in `terms_acknowledgements` con audit nello stesso commit. Il gate è in `verify_auth`, con eccezioni esplicite per termini, cambio obbligatorio della password, licenze e recupero amministrativo. Consultazione e dashboard amministrativa usano `/api/admin/terms`. Il registro backup comprende dodici collection e usa lo schema 3, con migrazione degli schemi 1 e 2. Procedure, API, indici e RBAC in [TERMS_OPERATIONS.md](TERMS_OPERATIONS.md).
 
-Single Source of Truth (SSOT) del Progetto — v5.17.1
+Single Source of Truth (SSOT) del Progetto — v5.18.0
 
 > **Aggiornamento v5.0.0 (Autify-Evo — Fork `RazorCopter/Auitfy-Evo.git`):** Rimozione integrale del frontend Flutter (`frontend_admin/` e artefatti Dart) e sostituzione con il nuovo frontend `frontend/` in Next.js + React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui + Bklit UI + Kokonut UI + Motion (static export servito da Nginx Alpine su `:8090`). Tema Chiaro unificato con loghi ufficiali Autify, mascotte Bradipo, watermark 1.5% e video originale nella Login. Backend FastAPI, database `autanalysis` e contratti C1–C8 preservati integralmente. Log operativo: `EVOLUTION_V5_LOG.md`.
 
@@ -12,7 +12,7 @@ Single Source of Truth (SSOT) del Progetto — v5.17.1
 
 > **Aggiornamento C6:** expiry.py centralizza calendario Europe/Rome, durate server, scale richieste e validazione C3 nella proiezione usata da dashboard/elenco/badge. API expiry-policy e editor Flutter condiviso; KPI utenti separati da copertura coppie. Date UTC, legacy normalizzato in lettura, rimozione limiti silenziosi nei percorsi interessati. Nessuna migrazione massiva; carico e storici non paginati da verificare. EXPIRY_OPERATIONS.md, test.md C6 (28 casi), checkpoint10 file.md. Implementazione locale4.0.7, test rinviati.
 
-> **Aggiornamento C5:** `ai_context.py` cattura fonti canoniche da ID in transazione e ricalcola su snapshot; JSON minimizzato con zero/null distinti, provenance/hash. Worker registra execution effettiva e verifica input prima del provider. Relazioni draft con approvazione admin legata a hash; PDF dal documento server. Client aggiornato a ID e conferma contenuti liberi; niente payload completo o fallback per scala. Nessuna nuova collection. Procedure in AI_PROVENANCE_OPERATIONS.md, casi differiti in test.md, checkpoint8 in file.md. Implementato localmente, non verificato in esercizio.
+> **Aggiornamento C5:** `ai_context.py` cattura fonti canoniche da ID in transazione e ricalcola su snapshot; JSON minimizzato con zero/null distinti, provenance/hash. Worker registra execution effettiva e verifica input prima del provider. Relazioni draft con approvazione admin legata a hash; PDF dal documento server. Client aggiornato a ID e anteprima anonimizzata dei contenuti liberi (5.18.0: `anonymizer.py`, `document_text.py`, `POST /ai/preview`); niente payload completo o fallback per scala. Nessuna nuova collection. Procedure in AI_PROVENANCE_OPERATIONS.md, casi differiti in test.md, checkpoint8 in file.md. Implementato localmente, non verificato in esercizio.
 
 > **Aggiornamento C3/C4, 30 ottobre 2026:** `evaluation_contract.py` centralizza validazione/snapshot e freeze legacy; `scale_import.py` estrae importer SIS. `transactions.py` coordina scritture figlie/delete. `job_worker.py` implementa polling persistito, lease900s, timeout provider650s senza retry, massimo2 running globali/200 pending, pubblicazione atomica. Worker gestito nel lifespan e disabilitato in manutenzione. Nuova API storico `/patients/{id}/evaluation-scales`, snapshot nel modello aggregato Flutter. Nessuna nuova collection. Requisiti, migrazione e limiti in [EVALUATIONS_JOBS_OPERATIONS.md](EVALUATIONS_JOBS_OPERATIONS.md); verifiche rinviate in test.md, contesto in file.md.
 
@@ -186,7 +186,7 @@ Tutti i percorsi UI seguenti sono relativi a `frontend_admin/lib/`.
 | backend/app/models.py | Contratti Pydantic: utenze, anagrafiche, scale, risposte, analisi, PDF, audit e modelli IA settings |
 | backend/app/routes.py | Endpoint, RBAC per metodo, audit, import/export, aggregazioni e cache dashboard |
 | backend/app/ai/ | Modulo IA: crypto Fernet AES (`enc:v1:`), validazione SSRF, adapter Gemini/OpenAI/Compatible e factory |
-| backend/app/routers/ai.py | Endpoint IA: generazione analisi multidimensionale (`POST /ai/analyze`), test connessione (`POST /ai/test-connection`) e scoperta modelli compatibili (`POST /ai/openai-compatible/models`) |
+| backend/app/routers/ai.py | Endpoint IA: generazione analisi multidimensionale (`POST /ai/analyze`), anteprima anonimizzata (`POST /ai/preview`), test connessione (`POST /ai/test-connection`) e scoperta modelli compatibili (`POST /ai/openai-compatible/models`) |
 | backend/app/routers/settings.py | Router impostazioni: configurazione applicativa e credenziali IA cifrate (`GET/PATCH /settings/ai`) |
 | backend/app/analytics.py | Calcoli diretti, conversioni San Martín e SIS |
 | backend/app/pdf_generator.py | Grafici e composizione PDF in memoria |
@@ -255,6 +255,7 @@ Protezione rilevata dal codice, senza richieste live. Il nome di un router non g
 | PATCH | `/api/admin/settings/ai` | JWT + ruolo admin esplicito - aggiorna config e cifra chiavi |
 | POST | `/api/admin/ai/test-connection` | JWT + ruolo admin esplicito - verifica connettività provider |
 | POST | `/api/admin/ai/openai-compatible/models` | JWT + ruolo admin esplicito - scoperta dinamica modelli gateway |
+| POST | `/api/admin/ai/preview` | JWT + ai_enabled - testo anonimizzato esatto da confermare, senza invio |
 | POST | `/api/admin/ai/analyze` | JWT + ai_enabled - genera e memorizza analisi educativa IA |
 | GET | `/api/admin/dashboard-stats` | JWT + filtro viewer |
 | DELETE | `/api/admin/dashboard-stats/cache` | JWT + filtro viewer |

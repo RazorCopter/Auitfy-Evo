@@ -1,5 +1,21 @@
 # Changelog
 
+## [5.18.0] - 2026-12-23 (Autify-Evo — Anonimizzazione dei Testi Inviati all'IA)
+
+### Added
+- **Anonimizzazione (`anonymizer.py`):** note, allegati e relazioni precedenti vengono anonimizzati prima dell'invio all'IA. Nomi, luoghi, enti, date complete, contatti, indirizzi e codici diventano sigle come `[UTENTE_1]`. Autify usa i nomi che conosce già, poi regole per codici e contatti, poi Microsoft Presidio con un modello italiano che gira in locale. Il riconoscimento automatico può sbagliare: non garantisce l'anonimato.
+- **Nomi rimessi al ritorno:** la relazione viene ricomposta in Autify. La tabella delle sigle è cifrata, resta nel database e viene cancellata a fine elaborazione.
+- **Anteprima:** prima dell'invio si legge il testo esatto che parte, si possono oscurare altre parole e si conferma. Senza anteprima confermata il server rifiuta l'invio.
+- **Allegati Word (.docx)** e PDF utilizzabili con qualsiasi fornitore IA, perché parte solo il testo.
+- **Avviso sul caricamento:** un tooltip spiega che i dati del documento vengono anonimizzati.
+
+### Changed
+- **Foto e scansioni** non si possono più allegare: non si possono anonimizzare in modo affidabile. Le pagine di un PDF senza testo vengono segnalate e non inviate.
+- **Allegati fino a 7 MB:** oltre, il server rifiutava già la richiesta.
+- **Data delle valutazioni:** all'IA arriva senza l'orario.
+- Le analisi rimaste in coda da una versione precedente non partono: vanno richieste di nuovo.
+- L'immagine del server cresce per il modello linguistico; servono circa 300 MB di memoria in più al primo utilizzo.
+
 ## [5.17.1] - 2026-12-23 (Autify-Evo — Approvazione Relazioni IA per l'Educatore)
 
 ### Changed

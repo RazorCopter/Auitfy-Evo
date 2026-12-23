@@ -81,6 +81,7 @@ def mock_db_c5():
         "patients": MockCollection("patients", [patient, other_patient]),
         "evaluations": MockCollection("evaluations", [eval1, eval_other]),
         "ai_analyses": MockCollection("ai_analyses", [report_approved, report_draft]),
+        "users": MockCollection("users", [{"username": "admin"}, {"username": "giulia.spadaro"}]),
     }
 
 
@@ -127,28 +128,34 @@ async def test_c5_03_and_04_cross_patient_and_discordant_ids(mock_db_c5):
 @pytest.mark.asyncio
 async def test_c5_08_and_10_anonymized_payload_and_attachment_hash(mock_db_c5):
     """C5-08 & C5-10: Free-text demographics/operator names omitted; attachment gets generic filename and valid sha256."""
-    pdf_bytes = b"%PDF-1.4 synthetic content"
+    pdf_bytes = "Relazione su Mario Rossi, che frequenta la piscina.".encode()
     b64_data = base64.b64encode(pdf_bytes).decode("utf-8")
     expected_hash = hashlib.sha256(pdf_bytes).hexdigest()
 
     body = AIAnalyzeRequest(
         id_paziente="pat_1",
         evaluation_ids=["ev_1"],
-        attachment=AIAttachment(filename="CartellaClinicaMarioRossi.pdf", extension="pdf", data_base64=b64_data),
+        attachment=AIAttachment(filename="CartellaClinicaMarioRossi.txt", extension="txt", data_base64=b64_data),
         external_content_confirmed=True,
     )
 
     with patch("app.ai_context.db.evaluations", mock_db_c5["evaluations"]), \
          patch("app.ai_context.db.patients", mock_db_c5["patients"]), \
+         patch("app.ai_context.db.users", mock_db_c5["users"]), \
          patch("app.ai_context.touch_patient", new_callable=AsyncMock), \
          patch("app.ai_context.resolve_scale", new_callable=AsyncMock), \
          patch("app.ai_context.atomic", side_effect=_fake_atomic):
 
+        with pytest.raises(HTTPException) as exc:
+            await capture_context(body, "system prompt")
+        assert exc.value.status_code == 409  # never without a preview of the exact text
+        preview = (await capture_context(body, "system prompt", preview=True))["preview"]
+        body.preview_hash = preview["preview_hash"]
         captured = await capture_context(body, "system prompt")
-        assert captured is not None
 
-        # 1. Attachment renamed to generic name
-        assert captured["attachment"]["filename"] == "allegato.pdf"
+        # 1. The original file is not part of what is queued, only its masked text
+        assert "attachment" not in captured
+        assert "[UTENTE_1], che frequenta la piscina" in captured["user_prompt"]
 
         # 2. Attachment hash matches raw bytes SHA-256
         assert captured["provenance"]["attachment_hash"] == expected_hash
@@ -165,6 +172,7 @@ async def test_c5_09_and_20_unapproved_reports_and_confirmation(mock_db_c5):
     """C5-09 & C5-20: Unconfirmed external notes/attachments rejected (422); unapproved draft report rejected (422)."""
     with patch("app.ai_context.db.evaluations", mock_db_c5["evaluations"]), \
          patch("app.ai_context.db.patients", mock_db_c5["patients"]), \
+         patch("app.ai_context.db.users", mock_db_c5["users"]), \
          patch("app.ai_context.db.ai_analyses", mock_db_c5["ai_analyses"]):
 
         # 1. Notes provided but external_content_confirmed=False -> 422
@@ -203,6 +211,7 @@ async def test_c5_13_provenance_and_hash_integrity(mock_db_c5):
     )
     with patch("app.ai_context.db.evaluations", mock_db_c5["evaluations"]), \
          patch("app.ai_context.db.patients", mock_db_c5["patients"]), \
+         patch("app.ai_context.db.users", mock_db_c5["users"]), \
          patch("app.ai_context.touch_patient", new_callable=AsyncMock), \
          patch("app.ai_context.resolve_scale", new_callable=AsyncMock), \
          patch("app.ai_context.atomic", side_effect=_fake_atomic):
@@ -258,6 +267,7 @@ async def test_c5_01_two_distinct_evaluations_recalculated_separately(mock_db_c5
 
     with patch("app.ai_context.db.evaluations", mock_db_c5["evaluations"]), \
          patch("app.ai_context.db.patients", mock_db_c5["patients"]), \
+         patch("app.ai_context.db.users", mock_db_c5["users"]), \
          patch("app.ai_context.touch_patient", new_callable=AsyncMock), \
          patch("app.ai_context.resolve_scale", new_callable=AsyncMock) as mock_resolve, \
          patch("app.ai_context.atomic", side_effect=_fake_atomic):
@@ -289,6 +299,7 @@ async def test_c5_06_incomplete_evaluation_rejected(mock_db_c5):
 
     with patch("app.ai_context.db.evaluations", mock_db_c5["evaluations"]), \
          patch("app.ai_context.db.patients", mock_db_c5["patients"]), \
+         patch("app.ai_context.db.users", mock_db_c5["users"]), \
          patch("app.ai_context.resolve_scale", AsyncMock(return_value=mock_db_c5["evaluations"].documents[0]["snapshot_scala"])), \
          patch("app.ai_context.touch_patient", new_callable=AsyncMock), \
          patch("app.ai_context.atomic", side_effect=_fake_atomic):
@@ -326,6 +337,7 @@ async def test_c5_11_guardrail_injected_in_system_prompt(mock_db_c5):
     )
     with patch("app.ai_context.db.evaluations", mock_db_c5["evaluations"]), \
          patch("app.ai_context.db.patients", mock_db_c5["patients"]), \
+         patch("app.ai_context.db.users", mock_db_c5["users"]), \
          patch("app.ai_context.touch_patient", new_callable=AsyncMock), \
          patch("app.ai_context.resolve_scale", new_callable=AsyncMock), \
          patch("app.ai_context.atomic", side_effect=_fake_atomic):

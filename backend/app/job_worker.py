@@ -1,15 +1,15 @@
 from .audit import event as audit_event
 """Durable polling worker. Never replay an ambiguous provider call automatically."""
 import asyncio
-import base64
-import hashlib
+import json
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 from .database import database as db
 from .transactions import atomic, touch_patient
-from .ai import AIAttachment
+from .ai import decrypt_secret
+from .anonymizer import restore
 from .ai.adapters import get_ai_adapter
 from .ai_context import digest, text_hash
 from .version import APP_VERSION
@@ -74,7 +74,7 @@ async def publish(job, *, report=None, provider=None, model=None, usage=None, er
             "status": "completed" if success else "failed", "completed_at": now,
             "analysis_id": analysis_id if success else None, "error_message": error,
             "report_preview": report[:240] if success else None,
-        }, "$unset": {"attachment": "", "user_prompt": "", "system_prompt": ""}}, session=session)
+        }, "$unset": {"attachment": "", "user_prompt": "", "system_prompt": "", "token_table_encrypted": ""}}, session=session)
         await db.notifications.insert_one({
             "id": "nt_" + job["id"], "username": job["username"],
             "owner_account_id": current.get("owner_account_id"),
@@ -143,9 +143,11 @@ async def process(job):
         if (text_hash(job["user_prompt"]) != job["provenance"].get("input_hash")
                 or text_hash(job["system_prompt"]) != job["provenance"].get("system_prompt_hash")):
             raise HTTPException(409, "Contesto persistito non coerente con la provenienza")
-        attachment_hash = hashlib.sha256(base64.b64decode(job["attachment"]["data_base64"], validate=True)).hexdigest() if job.get("attachment") else None
-        if attachment_hash != job["provenance"].get("attachment_hash"):
-            raise HTTPException(409, "Allegato persistito non coerente con la provenienza")
+        # Jobs queued by a version without anonymisation, or carrying an original file, must not leave.
+        if job.get("attachment") or not job["provenance"].get("anonymization") or not job.get("token_table_encrypted"):
+            raise HTTPException(409, "Job precedente all'anonimizzazione: richiedere una nuova analisi")
+        # Read before the call: a report whose names cannot be put back would be useless.
+        token_table = json.loads(decrypt_secret(job["token_table_encrypted"]))
         config = getattr(stored, stored.active_provider)
         execution = {"app_version": APP_VERSION, "provider": stored.active_provider,
                      "requested_model": config.model, "protocol": getattr(config, "protocol", None),
@@ -163,8 +165,10 @@ async def process(job):
         adapter = get_ai_adapter(settings=stored)
         report, usage = await asyncio.wait_for(adapter.generate(
             system_prompt=job["system_prompt"], user_prompt=job["user_prompt"],
-            attachment=AIAttachment.model_validate(job["attachment"]) if job.get("attachment") else None,
         ), timeout=650)
+        report, unresolved = restore(report, token_table)
+        if unresolved:
+            job["provenance"] = {**job["provenance"], "unresolved_codes": unresolved}
     except asyncio.CancelledError:
         # Leave running until lease recovery: never requeue a potentially sent request.
         raise
@@ -200,4 +204,4 @@ async def ensure_job_indexes():
     await db.ai_analyses.create_index("id", unique=True)
     # Terminal jobs no longer need raw provider input; provenance hashes remain.
     await db.ai_jobs.update_many({"status": {"$in": ["completed", "failed"]}},
-        {"$unset": {"attachment": "", "user_prompt": "", "system_prompt": ""}})
+        {"$unset": {"attachment": "", "user_prompt": "", "system_prompt": "", "token_table_encrypted": ""}})

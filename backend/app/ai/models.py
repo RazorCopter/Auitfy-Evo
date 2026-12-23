@@ -206,20 +206,17 @@ class AIDiscoverModelsResponse(BaseModel):
 
 MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
 
+# Only documents with readable text: photos and scans cannot be anonymised reliably.
 ALLOWED_ATTACHMENT_MIME_TYPES = {
-    "image/png",
-    "image/jpeg",
-    "image/webp",
-    "image/gif",
-    "image/heic",
-    "image/heif",
     "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-excel",  # how Windows labels .csv files
     "text/plain",
     "text/csv",
 }
 
 ALLOWED_ATTACHMENT_EXTENSIONS = {
-    "png", "jpg", "jpeg", "webp", "gif", "heic", "heif", "pdf", "txt", "csv"
+    "pdf", "docx", "txt", "csv"
 }
 
 class AIAttachment(BaseModel):
@@ -284,6 +281,17 @@ class AIAnalyzeRequest(BaseModel):
     notes: Optional[str] = None
     attachment: Optional[AIAttachment] = None
     system_prompt: Optional[str] = None
+    mask_terms: List[str] = Field(default_factory=list, max_length=200)
+    keep_terms: List[str] = Field(default_factory=list, max_length=200)
+    preview_hash: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+    @field_validator("mask_terms", "keep_terms")
+    @classmethod
+    def validate_terms(cls, values):
+        values = [value.strip() for value in values]
+        if any(not 2 <= len(value) <= 200 for value in values):
+            raise ValueError("Ogni termine da oscurare deve avere tra 2 e 200 caratteri.")
+        return values
 
     @field_validator("evaluation_ids", "history_report_ids")
     @classmethod
@@ -319,6 +327,23 @@ class AIAnalyzeRequest(BaseModel):
         if v and len(v) > 50:
             raise ValueError("Numero massimo di relazioni storiche superato (max 50).")
         return v
+
+class AIMaskedItem(BaseModel):
+    codice: str
+    tipo: str
+    valore: str
+    occorrenze: int
+    ripristinabile: bool
+
+class AIPreviewSection(BaseModel):
+    titolo: str
+    testo: str
+
+class AIPreviewResponse(BaseModel):
+    preview_hash: str
+    sections: List[AIPreviewSection]
+    items: List[AIMaskedItem]
+    warnings: List[str]
 
 class AIAnalyzeResponse(BaseModel):
     id: str

@@ -10,6 +10,7 @@ from unittest.mock import patch, AsyncMock
 from fastapi import HTTPException
 from bson import ObjectId
 
+from app.ai.crypto import encrypt_secret
 from app import job_worker
 from app.ai_context import text_hash
 from app.database import BACKUP_COLLECTIONS
@@ -34,7 +35,7 @@ def canonical_job():
         "created_at": now,
         "system_prompt": sys_prompt,
         "user_prompt": user_prompt,
-        "attachment": None,
+        "token_table_encrypted": encrypt_secret("{}"),
         "evaluations_used": ["ev_1"],
         "provenance": {
             "schema_version": 1,
@@ -43,6 +44,7 @@ def canonical_job():
             "input_hash": text_hash(user_prompt),
             "system_prompt_hash": text_hash(sys_prompt),
             "attachment_hash": None,
+            "anonymization": {"engine": "test", "masked": {}},
         }
     }
 
