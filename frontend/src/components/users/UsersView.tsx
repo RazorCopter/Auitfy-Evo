@@ -58,11 +58,11 @@ interface UsersViewProps {
 
 const AVATAR_GRADIENTS = [
   "from-blue-500 to-indigo-600",
-  "from-emerald-500 to-teal-600",
+  "from-emerald-700 to-teal-800",
   "from-violet-500 to-purple-600",
-  "from-amber-500 to-orange-500",
-  "from-rose-500 to-pink-600",
-  "from-sky-500 to-cyan-600",
+  "from-orange-700 to-amber-800",
+  "from-rose-600 to-pink-700",
+  "from-sky-600 to-cyan-800",
 ];
 
 function getScaleChipMeta(
@@ -95,10 +95,10 @@ function getScaleChipMeta(
 }
 
 const SEMANTIC_FILTERS: { id: SemanticPatientFilter; label: string; tone: string }[] = [
-  { id: "scaduti", label: "Scaduti", tone: "border-red-200 bg-red-50 text-red-700" },
-  { id: "in_scadenza", label: "In scadenza", tone: "border-amber-200 bg-amber-50 text-amber-800" },
-  { id: "incompleti", label: "Incompleti", tone: "border-blue-200 bg-blue-50 text-blue-700" },
-  { id: "mai_valutati", label: "Mai valutati", tone: "border-violet-200 bg-violet-50 text-violet-700" },
+  { id: "scaduti", label: "Scaduti", tone: "border-red-200 dark:border-red-500/40 bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300" },
+  { id: "in_scadenza", label: "In scadenza", tone: "border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300" },
+  { id: "incompleti", label: "Incompleti", tone: "border-blue-200 dark:border-blue-500/40 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300" },
+  { id: "mai_valutati", label: "Mai valutati", tone: "border-violet-200 dark:border-violet-500/40 bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300" },
 ];
 
 export function UsersView({
@@ -306,7 +306,7 @@ export function UsersView({
             <UsersIcon className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-emerald-600">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300">
               Anagrafica
             </p>
             <h1 className="text-2xl font-extrabold text-foreground">
@@ -565,7 +565,7 @@ export function UsersView({
                     variant={p.attivo ? "default" : "secondary"}
                     className={
                       p.attivo
-                        ? "bg-emerald-500/12 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-500/15 shadow-none"
+                        ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/40 hover:bg-emerald-500/15 shadow-none"
                         : ""
                     }
                   >
@@ -612,7 +612,7 @@ export function UsersView({
                         onClick={() =>
                           onStartEvaluation(p, scales[0]?.id)
                         }
-                        className="gap-1.5 rounded-xl bg-white/80 text-xs font-semibold hover:bg-white"
+                        className="gap-1.5 rounded-xl bg-white/80 dark:bg-white/5 text-xs font-semibold hover:bg-white dark:hover:bg-white/10"
                       >
                         <FilePlus2 className="h-3.5 w-3.5" />
                         Valuta
@@ -788,7 +788,7 @@ export function UsersView({
                   Consigliata immagine quadrata (ottimizzata automaticamente a 256×256 px)
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-primary/30 bg-white px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/5">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-primary/30 bg-white dark:bg-white/5 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/5">
                     <Camera className="h-3.5 w-3.5" />
                     <span>{form.foto_url ? "Cambia foto" : "Carica foto"}</span>
                     <input
@@ -820,7 +820,7 @@ export function UsersView({
                       onClick={() =>
                         setForm((prev) => ({ ...prev, foto_url: null }))
                       }
-                      className="h-8 gap-1 rounded-xl text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                      className="h-8 gap-1 rounded-xl text-xs text-red-600 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/25 hover:text-red-700 dark:hover:text-red-300"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Rimuovi

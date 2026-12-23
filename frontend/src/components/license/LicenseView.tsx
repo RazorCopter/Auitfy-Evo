@@ -135,8 +135,8 @@ export function LicenseView({
           <div
             className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
               status?.valid
-                ? "bg-emerald-50 text-emerald-600"
-                : "bg-amber-50 text-amber-600"
+                ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300"
             }`}
           >
             {status?.valid ? (
@@ -169,7 +169,7 @@ export function LicenseView({
       </div>
 
       {connectionError && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
+        <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
           <WifiOff className="h-4 w-4 shrink-0" />
           <span>
             Connessione al server licenze non disponibile. Verifica la rete o il
@@ -179,7 +179,7 @@ export function LicenseView({
       )}
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+        <div className="rounded-xl border border-red-200 dark:border-red-500/40 bg-red-50 dark:bg-red-500/15 px-4 py-3 text-xs font-semibold text-red-700 dark:text-red-300">
           {error}
         </div>
       )}
@@ -289,7 +289,7 @@ export function LicenseView({
               type="button"
               variant="ghost"
               onClick={onLogout}
-              className="gap-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700"
+              className="gap-1.5 text-xs font-semibold text-red-600 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/25 hover:text-red-700 dark:hover:text-red-300"
             >
               <LogOut className="h-4 w-4" />
               Esci

@@ -727,7 +727,7 @@ export function StandardWizardView({
             operatorName.trim() &&
             operatorName.trim().toLowerCase() !== loggedOperator.trim().toLowerCase() && (
               <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-200">
-                <UserCheck className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <UserCheck className="h-4 w-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
                 <p className="leading-relaxed">
                   <strong>Compilazione per conto di {operatorName}:</strong> nei documenti
                   PDF finali figurerà <strong>{operatorName}</strong> come operatore
@@ -919,8 +919,8 @@ export function StandardWizardView({
                         onClick={() => selectOption(opt.punteggio)}
                         className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all ${
                           selected
-                            ? "border-primary bg-gradient-to-br from-blue-50/90 to-indigo-50/70 shadow-sm shadow-blue-500/10 ring-2 ring-primary/25"
-                            : "border-border/80 bg-white/80 hover:border-primary/40 hover:bg-white hover:shadow-sm"
+                            ? "border-primary bg-gradient-to-br from-blue-50/90 dark:from-blue-500/15 to-indigo-50/70 dark:to-indigo-500/15 shadow-sm shadow-blue-500/10 ring-2 ring-primary/25"
+                            : "border-border/80 bg-white/80 dark:bg-white/5 hover:border-primary/40 hover:bg-white dark:hover:bg-white/10 hover:shadow-sm"
                         }`}
                       >
                         <span
@@ -1046,7 +1046,7 @@ export function StandardWizardView({
               type="button"
               variant="outline"
               onClick={handleDiscardPendingDraft}
-              className="rounded-xl font-bold text-red-600 border-red-200 hover:bg-red-50 dark:border-red-500/40 dark:hover:bg-red-950/30"
+              className="rounded-xl font-bold text-red-600 dark:text-red-300 border-red-200 hover:bg-red-50 dark:border-red-500/40 dark:hover:bg-red-950/30"
             >
               NO, elimina bozza
             </Button>

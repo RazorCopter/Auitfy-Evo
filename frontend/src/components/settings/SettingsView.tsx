@@ -556,7 +556,7 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
           <SettingsIcon className="h-6 w-6" />
         </div>
         <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-amber-600">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
             Configurazione
           </p>
           <h1 className="text-2xl font-extrabold text-foreground">
@@ -566,7 +566,7 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
       </div>
 
       <Tabs defaultValue={initialTab ?? (isAdmin ? "ai" : "license")} className="space-y-4">
-        <TabsList className="flex flex-wrap h-auto gap-1 bg-card border border-border p-1 rounded-2xl">
+        <TabsList className="flex flex-wrap h-auto group-data-[orientation=horizontal]/tabs:h-auto gap-1 bg-card border border-border p-1 rounded-2xl">
           {isAdmin && (
             <TabsTrigger value="ai" className="gap-1.5 rounded-xl text-xs font-bold">
               <Sparkles className="h-3.5 w-3.5" />
@@ -638,7 +638,7 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
                     size="sm"
                     onClick={handleTestAi}
                     disabled={testingAi}
-                    className="gap-1.5 rounded-xl bg-white/80 hover:bg-white"
+                    className="gap-1.5 rounded-xl bg-white/80 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10"
                   >
                     <PlugZap className="h-4 w-4" />
                     {testingAi ? "Test..." : "Test Connessione"}
@@ -691,7 +691,7 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
                       className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left transition-all ${
                         active
                           ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
-                          : "border-border/80 bg-white/70 hover:bg-white hover:border-primary/30"
+                          : "border-border/80 bg-white/70 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 hover:border-primary/30"
                       }`}
                     >
                       <div
@@ -1523,7 +1523,7 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
                 >
                   {copiedTempPwd ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300" />
                       Copiata
                     </>
                   ) : (

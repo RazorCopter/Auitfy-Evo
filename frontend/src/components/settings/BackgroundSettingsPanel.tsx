@@ -201,7 +201,7 @@ export function BackgroundSettingsPanel() {
                     : "border-border/80 bg-card/70 hover:border-primary/35 hover:bg-card"
                 }`}
               >
-                <div className="relative h-28 w-full overflow-hidden bg-gradient-to-br from-slate-100 via-blue-50/50 to-slate-200 dark:from-slate-900 dark:to-slate-800">
+                <div className="relative h-28 w-full overflow-hidden bg-gradient-to-br from-slate-100 via-blue-50/50 to-slate-200 dark:from-slate-900 dark:via-slate-800/50 dark:to-slate-800">
                   {previewUrl ? (
                     <img
                       src={previewUrl}
@@ -282,7 +282,7 @@ export function BackgroundSettingsPanel() {
               <strong>2 MB</strong> (formati WebP, JPEG, PNG)
             </p>
             {customDimensions && (
-              <p className="text-emerald-600 dark:text-emerald-400 font-semibold pt-0.5">
+              <p className="text-emerald-700 dark:text-emerald-400 font-semibold pt-0.5">
                 Immagine caricata: {customDimensions}
               </p>
             )}

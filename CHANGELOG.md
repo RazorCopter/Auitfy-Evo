@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.18.1] - 2026-12-23 (Autify-Evo — Leggibilità in Modalità Scura)
+
+### Fixed
+- **Modalità scura:** scritte chiare su riquadri chiari e scritte scure su fondo scuro in dettaglio valutazione, modifica risposte, *Scale Compilate*, *Relazioni IA*, Dashboard, Utenza, Impostazioni e Licenza. Corretti anche menu laterale, etichette, avvisi, pulsanti blu, colori e griglie dei grafici.
+- **Impostazioni:** la seconda riga di schede non si sovrappone più al riquadro sottostante.
+- **Tema chiaro:** più contrasto per voci di menu arancioni e verdi e per le iniziali degli utenti.
+
 ## [5.18.0] - 2026-12-23 (Autify-Evo — Anonimizzazione dei Testi Inviati all'IA)
 
 ### Added

@@ -186,7 +186,7 @@ export function DocumentReaderView({
             }}
             className={`rounded-2xl border ${style.border} ${style.sheet} ${style.text} p-6 sm:p-10 shadow-sm`}
           >
-            <div className="mb-4 flex items-center justify-between border-b border-current/10 pb-2 text-[11px] opacity-60 font-semibold">
+            <div className="mb-4 flex items-center justify-between border-b border-current/10 pb-2 text-[11px] opacity-75 font-semibold">
               <span>
                 Autify Evo · {patient.cognome} {patient.nome}
               </span>

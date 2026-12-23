@@ -74,10 +74,10 @@ interface DashboardViewProps {
 const AVATAR_GRADIENTS = [
   "from-blue-500 to-indigo-600",
   "from-violet-500 to-purple-600",
-  "from-emerald-500 to-teal-600",
-  "from-amber-500 to-orange-500",
-  "from-rose-500 to-pink-600",
-  "from-sky-500 to-cyan-600",
+  "from-emerald-700 to-teal-800",
+  "from-orange-700 to-amber-800",
+  "from-rose-600 to-pink-700",
+  "from-sky-600 to-cyan-800",
 ];
 
 const AGE_BAR_COLORS = [
@@ -144,7 +144,7 @@ function formatAlertMeta(alert: DashboardAlertItem): {
       initials,
       detailText,
       badgeLabel: "Scaduto",
-      badgeClass: "bg-red-50 text-red-700 border-red-200/80",
+      badgeClass: "bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border-red-200/80 dark:border-red-500/40",
     };
   }
   if (rawState === "in_scadenza") {
@@ -153,7 +153,7 @@ function formatAlertMeta(alert: DashboardAlertItem): {
       initials,
       detailText,
       badgeLabel: "In scadenza",
-      badgeClass: "bg-amber-50 text-amber-800 border-amber-200/80",
+      badgeClass: "bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200/80 dark:border-amber-500/40",
     };
   }
   if (rawState === "mai_valutato" || rawState === "mai_valutati") {
@@ -162,7 +162,7 @@ function formatAlertMeta(alert: DashboardAlertItem): {
       initials,
       detailText,
       badgeLabel: "Mai valutato",
-      badgeClass: "bg-violet-50 text-violet-700 border-violet-200/80",
+      badgeClass: "bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-200/80 dark:border-violet-500/40",
     };
   }
   return {
@@ -170,7 +170,7 @@ function formatAlertMeta(alert: DashboardAlertItem): {
     initials,
     detailText,
     badgeLabel: "Incompleto",
-    badgeClass: "bg-blue-50 text-blue-700 border-blue-200/80",
+    badgeClass: "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200/80 dark:border-blue-500/40",
   };
 }
 
@@ -340,28 +340,28 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
         label: "Scaduti",
         count: a?.totale_scaduti ?? 0,
         filter: "scaduti",
-        tone: "border-red-200/80 bg-red-50/90 text-red-700 hover:bg-red-100",
+        tone: "border-red-200/80 dark:border-red-500/40 bg-red-50/90 dark:bg-red-500/15 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-500/25",
         icon: ShieldAlert,
       },
       {
         label: "In scadenza",
         count: a?.totale_in_scadenza ?? 0,
         filter: "in_scadenza",
-        tone: "border-amber-200/80 bg-amber-50/90 text-amber-800 hover:bg-amber-100",
+        tone: "border-amber-200/80 dark:border-amber-500/40 bg-amber-50/90 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25",
         icon: CalendarClock,
       },
       {
         label: "Incompleti",
         count: a?.totale_incompleti ?? 0,
         filter: "incompleti",
-        tone: "border-blue-200/80 bg-blue-50/90 text-blue-700 hover:bg-blue-100",
+        tone: "border-blue-200/80 dark:border-blue-500/40 bg-blue-50/90 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25",
         icon: FileWarning,
       },
       {
         label: "Mai valutati",
         count: a?.totale_mai_valutati ?? 0,
         filter: "mai_valutati",
-        tone: "border-violet-200/80 bg-violet-50/90 text-violet-700 hover:bg-violet-100",
+        tone: "border-violet-200/80 dark:border-violet-500/40 bg-violet-50/90 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-500/25",
         icon: UserX,
       },
     ];
@@ -370,7 +370,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
   if (loading && !stats) {
     return (
       <div className="mx-auto max-w-[1640px] space-y-6 px-4 py-4 sm:px-6 lg:px-8 animate-pulse">
-        <div className="h-14 w-72 rounded-2xl bg-white/70" />
+        <div className="h-14 w-72 rounded-2xl bg-white/70 dark:bg-white/5" />
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className="autify-surface-card h-36 p-5" />
@@ -467,7 +467,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
           className="cursor-pointer autify-hero-kpi xl:col-span-4 p-5 flex items-center justify-between gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
         >
           <div className="relative z-10">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/80">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white">
               Copertura Globale
             </p>
             <div className="mt-1.5 text-4xl font-extrabold text-white tabular-nums leading-none">
@@ -484,7 +484,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 "—"
               )}
             </div>
-            <p className="mt-2 text-xs font-medium text-white/85">
+            <p className="mt-2 text-xs font-medium text-white">
               {stats?.utenze_coperte ?? 0} su {stats?.totale_utenze_attive ?? 0}{" "}
               utenze con ciclo completo
             </p>
@@ -603,7 +603,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                   : `${stats?.utenze_coperte ?? 0} utenze coperte`}
               </p>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
               <ClipboardCheck className="h-5 w-5" />
             </div>
           </div>
@@ -636,7 +636,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 {stats?.utenze_da_completare ?? 0} utenze da completare
               </p>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-400">
               <AlertTriangle className="h-5 w-5" />
             </div>
           </div>
@@ -697,7 +697,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 >
                   <Icon className="h-3.5 w-3.5" />
                   <span>{item.label}</span>
-                  <span className="rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-extrabold tabular-nums">
+                  <span className="rounded-full bg-white/90 dark:bg-white/5 px-2 py-0.5 text-[11px] font-extrabold tabular-nums">
                     {item.count}
                   </span>
                 </motion.button>
@@ -790,7 +790,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
         >
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-400">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
@@ -816,7 +816,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
           <div className="max-h-[268px] overflow-y-auto space-y-2 pr-1">
             {!stats?.ultimi_alert?.length ? (
               <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="h-6 w-6" />
                 </div>
                 <p className="text-sm font-bold text-foreground">
@@ -893,7 +893,7 @@ export function DashboardView({ onNavigateToUsers }: DashboardViewProps) {
                 </p>
               </div>
             </div>
-            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+            <span className="rounded-full bg-blue-50 dark:bg-blue-500/15 px-3 py-1 text-xs font-bold text-blue-700 dark:text-blue-300">
               Ultimi 6 mesi
             </span>
           </div>

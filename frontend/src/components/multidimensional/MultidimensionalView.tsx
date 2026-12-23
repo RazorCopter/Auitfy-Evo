@@ -794,7 +794,7 @@ export function MultidimensionalView({
     return (
       <div
         key={sc.id}
-        className="rounded-2xl border border-border/80 bg-white/70 p-4 flex flex-col justify-between gap-3 transition-colors hover:bg-white"
+        className="rounded-2xl border border-border/80 bg-white/70 dark:bg-white/5 p-4 flex flex-col justify-between gap-3 transition-colors hover:bg-white dark:hover:bg-white/10"
       >
         <div className="space-y-1.5">
           <div className="flex items-start justify-between gap-2">
@@ -807,12 +807,12 @@ export function MultidimensionalView({
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                 kind === "sis"
-                  ? "bg-teal-50 text-teal-700 border border-teal-200/80"
+                  ? "bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-500/40"
                   : kind === "san_martin"
-                    ? "bg-amber-50 text-amber-800 border border-amber-200/80"
+                    ? "bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/40"
                     : kind === "behavior"
-                      ? "bg-violet-50 text-violet-700 border border-violet-200/80"
-                      : "bg-blue-50 text-blue-700 border border-blue-200/80"
+                      ? "bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/40"
+                      : "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-500/40"
               }`}
             >
               {kind === "san_martin"
@@ -841,17 +841,17 @@ export function MultidimensionalView({
                 </Badge>
               )}
               {an.percentile != null && (
-                <Badge variant="outline" className="text-[10px] bg-white">
+                <Badge variant="outline" className="text-[10px] bg-white dark:bg-white/5">
                   {an.percentile}° perc.
                 </Badge>
               )}
               {an.totali_pos && (
-                <Badge variant="outline" className="text-[10px] bg-white">
+                <Badge variant="outline" className="text-[10px] bg-white dark:bg-white/5">
                   Totale {an.totali_pos.punteggio} / {an.totali_pos.massimo}
                 </Badge>
               )}
               {an.avviso_punteggi && (
-                <Badge variant="outline" title={an.avviso_punteggi} className="border-amber-300 text-amber-800 dark:text-amber-300">
+                <Badge variant="outline" title={an.avviso_punteggi} className="border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-300">
                   Punteggi da verificare
                 </Badge>
               )}
@@ -962,7 +962,7 @@ export function MultidimensionalView({
         </div>
       ) : (
         <Tabs defaultValue="profilo" className="space-y-5">
-          <TabsList className="flex flex-wrap h-auto gap-1.5 rounded-2xl border border-border bg-card/85 backdrop-blur-xl p-1.5 shadow-xs">
+          <TabsList className="flex flex-wrap h-auto group-data-[orientation=horizontal]/tabs:h-auto gap-1.5 rounded-2xl border border-border bg-card/85 backdrop-blur-xl p-1.5 shadow-xs">
             <TabsTrigger value="profilo" className="gap-1.5 rounded-xl px-4 py-2 text-xs font-bold">
               <Layers className="h-3.5 w-3.5" />
               Profilo &amp; Confronto
@@ -1133,8 +1133,8 @@ export function MultidimensionalView({
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-2.5 rounded-2xl border border-blue-200/80 bg-blue-50/70 p-3.5 text-xs text-blue-950">
-                      <Info className="h-4 w-4 shrink-0 text-blue-600 mt-0.5" />
+                    <div className="flex items-start gap-2.5 rounded-2xl border border-blue-200/80 dark:border-blue-500/40 bg-blue-50/70 dark:bg-blue-500/15 p-3.5 text-xs text-blue-950 dark:text-blue-300">
+                      <Info className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300 mt-0.5" />
                       <p className="leading-relaxed">
                         I punteggi di ciascun dominio (compresi{" "}
                         <strong>AD/AU · Autodeterminazione</strong> e{" "}
@@ -1237,7 +1237,7 @@ export function MultidimensionalView({
                       {singleScaleProfile.domainChips.map((dc) => (
                         <div
                           key={dc.code}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-white/75 px-3 py-2 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-white/75 dark:bg-white/5 px-3 py-2 text-xs"
                         >
                           <div className="min-w-0">
                             <span className="font-extrabold text-primary mr-1.5">
@@ -1356,7 +1356,7 @@ export function MultidimensionalView({
                     <span className="text-xs font-bold text-muted-foreground">
                       Fonti canoniche selezionate ({selectedEvalIds.length})
                     </span>
-                    <div className="max-h-36 overflow-y-auto space-y-1.5 rounded-xl border border-border bg-white/60 p-2.5">
+                    <div className="max-h-36 overflow-y-auto space-y-1.5 rounded-xl border border-border bg-white/60 dark:bg-white/5 p-2.5">
                       {scales.map((sc) => {
                         const latest = histories[sc.id]?.[0];
                         if (!latest) return null;
@@ -1395,7 +1395,7 @@ export function MultidimensionalView({
                         Relazioni pregresse nel contesto (
                         {selectedHistoryIds.length})
                       </span>
-                      <div className="max-h-28 overflow-y-auto space-y-1.5 rounded-xl border border-border bg-white/60 p-2.5">
+                      <div className="max-h-28 overflow-y-auto space-y-1.5 rounded-xl border border-border bg-white/60 dark:bg-white/5 p-2.5">
                         {savedAiReports.map((rep) => {
                           const checked = selectedHistoryIds.includes(rep.id);
                           return (
@@ -1432,7 +1432,7 @@ export function MultidimensionalView({
                     onChange={(e) => setAiNotes(e.target.value)}
                     placeholder="Note educative aggiuntive per contestualizzare la relazione..."
                     rows={3}
-                    className="rounded-xl bg-white/75"
+                    className="rounded-xl bg-white/75 dark:bg-white/5"
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1442,7 +1442,7 @@ export function MultidimensionalView({
                         onOpenChange={setAttachmentTipOpen}
                       >
                         <TooltipTrigger asChild>
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-white/80 px-3 py-1.5 text-xs font-semibold hover:bg-white">
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-white/80 dark:bg-white/5 px-3 py-1.5 text-xs font-semibold hover:bg-white dark:hover:bg-white/10">
                             <Paperclip className="h-3.5 w-3.5" />
                             <span>
                               {attachment?.filename ??
@@ -1477,7 +1477,7 @@ export function MultidimensionalView({
                       <button
                         type="button"
                         onClick={() => setAttachment(null)}
-                        className="text-xs text-red-600 font-semibold"
+                        className="text-xs text-red-600 dark:text-red-300 font-semibold"
                       >
                         Rimuovi allegato
                       </button>
@@ -1529,7 +1529,7 @@ export function MultidimensionalView({
                     return (
                       <div
                         key={rep.id}
-                        className="rounded-2xl border border-border/80 bg-white/70 p-4 space-y-2.5"
+                        className="rounded-2xl border border-border/80 bg-white/70 dark:bg-white/5 p-4 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-bold text-foreground">
@@ -1548,7 +1548,7 @@ export function MultidimensionalView({
                               <Badge
                                 key={evId}
                                 variant="outline"
-                                className="text-[10px] font-mono bg-white"
+                                className="text-[10px] font-mono bg-white dark:bg-white/5"
                               >
                                 Fonte: {evId.slice(0, 10)}
                               </Badge>
@@ -1561,7 +1561,7 @@ export function MultidimensionalView({
                               value={editingNoteText}
                               onChange={(e) => setEditingNoteText(e.target.value)}
                               rows={2}
-                              className="rounded-xl text-xs bg-white"
+                              className="rounded-xl text-xs bg-white dark:bg-white/5"
                               placeholder="Note educative sulla relazione..."
                             />
                             <div className="flex gap-1.5">
@@ -1585,7 +1585,7 @@ export function MultidimensionalView({
                           </div>
                         ) : (
                           rep.notes && (
-                            <p className="rounded-lg bg-white/80 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                            <p className="rounded-lg bg-white/80 dark:bg-white/5 px-2.5 py-1.5 text-[11px] text-muted-foreground">
                               Note: {rep.notes}
                             </p>
                           )
@@ -1597,7 +1597,7 @@ export function MultidimensionalView({
                             onClick={() =>
                               setReaderReport({ id: rep.id, text: rep.report })
                             }
-                            className="gap-1 rounded-xl text-xs font-bold bg-white"
+                            className="gap-1 rounded-xl text-xs font-bold bg-white dark:bg-white/5"
                           >
                             <BookOpenCheck className="h-3.5 w-3.5" />
                             Leggi
@@ -1607,7 +1607,7 @@ export function MultidimensionalView({
                             variant="outline"
                             disabled={exportingPdfId === rep.id}
                             onClick={() => handleExportAiPdf(rep.id)}
-                            className="gap-1 rounded-xl text-xs bg-white"
+                            className="gap-1 rounded-xl text-xs bg-white dark:bg-white/5"
                           >
                             <Download className="h-3.5 w-3.5" />
                             PDF
@@ -1620,7 +1620,7 @@ export function MultidimensionalView({
                                 setEditingNoteId(rep.id);
                                 setEditingNoteText(rep.notes ?? "");
                               }}
-                              className="gap-1 rounded-xl text-xs bg-white"
+                              className="gap-1 rounded-xl text-xs bg-white dark:bg-white/5"
                             >
                               <Pencil className="h-3 w-3" />
                               Note

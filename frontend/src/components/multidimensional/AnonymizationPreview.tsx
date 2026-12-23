@@ -60,7 +60,7 @@ export function AnonymizationPreview({
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-emerald-600" />
+            <ShieldCheck className="h-5 w-5 text-emerald-700 dark:text-emerald-300" />
             Controlla il testo prima dell&apos;invio
           </DialogTitle>
           <DialogDescription>
@@ -74,14 +74,14 @@ export function AnonymizationPreview({
         {preview.warnings.map((warning) => (
           <p
             key={warning}
-            className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900"
+            className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 p-3 text-xs font-semibold text-amber-900 dark:text-amber-300"
           >
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {warning}
           </p>
         ))}
 
-        <div className="max-h-[38vh] space-y-4 overflow-y-auto rounded-xl border border-border bg-white p-4">
+        <div className="max-h-[38vh] space-y-4 overflow-y-auto rounded-xl border border-border bg-white dark:bg-white/5 p-4">
           {preview.sections.map((section) => (
             <section key={section.titolo} className="space-y-1">
               <h3 className="text-xs font-extrabold text-muted-foreground">
@@ -93,7 +93,7 @@ export function AnonymizationPreview({
                     <mark
                       key={index}
                       title={values.get(part)}
-                      className="rounded bg-emerald-100 px-1 text-xs font-bold text-emerald-900"
+                      className="rounded bg-emerald-100 dark:bg-emerald-500/25 px-1 text-xs font-bold text-emerald-900 dark:text-emerald-300"
                     >
                       {part}
                     </mark>
@@ -140,7 +140,7 @@ export function AnonymizationPreview({
             <ul className="mt-2 max-h-44 space-y-1.5 overflow-y-auto">
               {preview.items.map((item) => (
                 <li key={item.codice} className="flex items-center gap-2">
-                  <span className="font-bold text-emerald-800">{item.codice}</span>
+                  <span className="font-bold text-emerald-800 dark:text-emerald-300">{item.codice}</span>
                   <span className="min-w-0 flex-1 truncate">{item.valore}</span>
                   {item.ripristinabile && (
                     <button
@@ -177,7 +177,7 @@ export function AnonymizationPreview({
               ))}
               {keepTerms.map((value) => (
                 <li key={`keep-${value}`} className="flex items-center gap-2">
-                  <span className="font-bold text-amber-800">In chiaro</span>
+                  <span className="font-bold text-amber-800 dark:text-amber-300">In chiaro</span>
                   <span className="min-w-0 flex-1 truncate">{value}</span>
                   <button
                     type="button"
@@ -199,7 +199,7 @@ export function AnonymizationPreview({
           </details>
         )}
 
-        <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+        <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 p-3 text-xs font-semibold text-amber-900 dark:text-amber-300">
           <Checkbox
             checked={confirmed}
             disabled={busy}

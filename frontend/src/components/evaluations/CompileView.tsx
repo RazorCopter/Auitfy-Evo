@@ -214,7 +214,7 @@ export function CompileView({
         <div className="autify-surface-card p-5 sm:p-6 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <Clock className="h-4 w-4 text-amber-700 dark:text-amber-400" />
               <h2 className="text-sm font-extrabold text-foreground">
                 Bozze in corso ({drafts.length})
               </h2>
@@ -270,7 +270,7 @@ export function CompileView({
                       onClick={() => handleDeleteDraft(d)}
                       aria-label="Elimina bozza"
                       title="Elimina bozza"
-                      className="h-8 w-8 rounded-xl text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                      className="h-8 w-8 rounded-xl text-red-600 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>

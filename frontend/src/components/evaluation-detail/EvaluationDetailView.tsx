@@ -161,10 +161,10 @@ function renderScoreValue(codice: string, score: unknown) {
             key={dim}
             className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
               dim === "F"
-                ? "border-blue-200/80 bg-blue-50 text-blue-700"
+                ? "border-blue-200/80 dark:border-blue-500/40 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300"
                 : dim === "D"
-                  ? "border-violet-200/80 bg-violet-50 text-violet-700"
-                  : "border-emerald-200/80 bg-emerald-50 text-emerald-700"
+                  ? "border-violet-200/80 dark:border-violet-500/40 bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300"
+                  : "border-emerald-200/80 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
             }`}
           >
             {dim}:{obj[dim] ?? 0}
@@ -190,7 +190,7 @@ function renderScoreValue(codice: string, score: unknown) {
       return (
         <Badge
           variant="secondary"
-          className="shrink-0 bg-amber-50 text-amber-800 border border-amber-200 text-[11px]"
+          className="shrink-0 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/40 text-[11px]"
         >
           1 · Parziale
         </Badge>
@@ -457,7 +457,7 @@ export function EvaluationDetailView({
               <select
                 value={currentEval?.id_valutazione ?? ""}
                 onChange={(e) => setSelectedId(e.target.value)}
-                className="mt-1 h-8 rounded-lg border border-input bg-white/80 px-2.5 text-xs font-semibold"
+                className="mt-1 h-8 rounded-lg border border-input bg-white/80 dark:bg-white/5 px-2.5 text-xs font-semibold"
               >
                 {history.map((h) => (
                   <option key={h.id_valutazione} value={h.id_valutazione}>
@@ -477,7 +477,7 @@ export function EvaluationDetailView({
               size="sm"
               onClick={handlePdf}
               disabled={downloadingPdf}
-              className="gap-1.5 rounded-xl bg-white/80 font-semibold hover:bg-white"
+              className="gap-1.5 rounded-xl bg-white/80 dark:bg-white/5 font-semibold hover:bg-white dark:hover:bg-white/10"
             >
               <Download className="h-4 w-4" />
               {downloadingPdf ? "Generazione..." : "Esporta PDF"}
@@ -487,7 +487,7 @@ export function EvaluationDetailView({
                 variant="outline"
                 size="sm"
                 onClick={() => setEditMode(true)}
-                className="gap-1.5 rounded-xl bg-white/80 font-semibold hover:bg-white"
+                className="gap-1.5 rounded-xl bg-white/80 dark:bg-white/5 font-semibold hover:bg-white dark:hover:bg-white/10"
               >
                 <Pencil className="h-4 w-4" />
                 Modifica
@@ -511,16 +511,16 @@ export function EvaluationDetailView({
 
       {/* Diagnostic Alert Banner if evaluation failed contract validation */}
       {analysis?.validation_status === "invalid_or_incomplete" && (
-        <div className="autify-surface-card border-amber-300/90 bg-amber-50/85 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="autify-surface-card border-amber-300/90 dark:border-amber-500/40 bg-amber-50/85 dark:bg-amber-500/15 p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
               <AlertTriangle className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-sm font-extrabold text-amber-950">
+              <h2 className="text-sm font-extrabold text-amber-950 dark:text-amber-300">
                 Analisi Psicometrica Sospesa — Valutazione Incompleta o Da Verificare
               </h2>
-              <p className="mt-0.5 text-xs font-medium text-amber-900">
+              <p className="mt-0.5 text-xs font-medium text-amber-900 dark:text-amber-300">
                 {analysis.validation_message ||
                   "Alcune risposte richieste dal protocollo mancano o non rispettano i limiti attesi."}
               </p>
@@ -540,8 +540,8 @@ export function EvaluationDetailView({
       )}
 
       {analysis?.avviso_punteggi && (
-        <div className="autify-surface-card flex items-start gap-3 border-amber-300/90 bg-amber-50/85 p-4 text-xs font-medium text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <div className="autify-surface-card flex items-start gap-3 border-amber-300/90 dark:border-amber-500/40 bg-amber-50/85 dark:bg-amber-500/15 p-4 text-xs font-medium text-amber-900 dark:text-amber-300">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
           <p>{analysis.avviso_punteggi}</p>
         </div>
       )}
@@ -552,7 +552,7 @@ export function EvaluationDetailView({
           <div className="autify-surface-card p-6 xl:col-span-5 flex flex-col items-center">
             <div className="w-full flex items-center justify-between mb-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-300">
                   <RadarIcon className="h-4 w-4" />
                 </div>
                 <div>
@@ -667,7 +667,7 @@ export function EvaluationDetailView({
             <div>
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
                     <BarChart3 className="h-4 w-4" />
                   </div>
                   <div>
@@ -722,7 +722,7 @@ export function EvaluationDetailView({
             </div>
 
             {/* Tabella Dettagliata Domini */}
-            <div className="overflow-x-auto rounded-2xl border border-border/80 bg-white/60">
+            <div className="overflow-x-auto rounded-2xl border border-border/80 bg-white/60 dark:bg-white/5">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-border/80 bg-secondary/40 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
                   <tr>
@@ -736,7 +736,7 @@ export function EvaluationDetailView({
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {analysis.domini.map((d, idx) => (
-                    <tr key={d.codice} className="hover:bg-white/70">
+                    <tr key={d.codice} className="hover:bg-white/70 dark:hover:bg-white/10">
                       <td className="px-3.5 py-2 font-extrabold">
                         <span
                           className="inline-block h-2 w-2 rounded-full mr-1.5"
@@ -794,7 +794,7 @@ export function EvaluationDetailView({
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {analysis.sezione_2_top4.map((item, idx) => (
-                        <Badge key={idx} variant="outline" className="bg-white/80">
+                        <Badge key={idx} variant="outline" className="bg-white/80 dark:bg-white/5">
                           #{idx + 1}{" "}
                           {String(
                             item.codice ?? item.id ?? item.testo ?? ""
@@ -815,7 +815,7 @@ export function EvaluationDetailView({
         <div className="autify-surface-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                 <ClipboardList className="h-4 w-4" />
               </div>
               <div>
@@ -855,7 +855,7 @@ export function EvaluationDetailView({
           </div>
 
           {editMode && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-2xl border border-border bg-white/60 p-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-2xl border border-border bg-white/60 dark:bg-white/5 p-4">
               <div>
                 <span className="text-xs font-bold text-muted-foreground">
                   Educatore / Operatore
@@ -863,7 +863,7 @@ export function EvaluationDetailView({
                 <Input
                   value={editOperator}
                   onChange={(e) => setEditOperator(e.target.value)}
-                  className="mt-1 rounded-xl bg-white"
+                  className="mt-1 rounded-xl bg-white dark:bg-white/5"
                 />
               </div>
               <div>
@@ -873,7 +873,7 @@ export function EvaluationDetailView({
                 <Input
                   value={editInterviewee}
                   onChange={(e) => setEditInterviewee(e.target.value)}
-                  className="mt-1 rounded-xl bg-white"
+                  className="mt-1 rounded-xl bg-white dark:bg-white/5"
                 />
               </div>
             </div>
@@ -885,7 +885,7 @@ export function EvaluationDetailView({
               return (
                 <div
                   key={`${ans.codice_domanda}-${idx}`}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-white/65 px-3.5 py-2.5 text-xs transition-colors hover:bg-white"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-white/65 dark:bg-white/5 px-3.5 py-2.5 text-xs transition-colors hover:bg-white dark:hover:bg-white/10"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
@@ -924,7 +924,7 @@ export function EvaluationDetailView({
                         };
                         setEditAnswers(next);
                       }}
-                      className="h-7 w-16 shrink-0 text-center rounded-lg bg-white"
+                      className="h-7 w-16 shrink-0 text-center rounded-lg bg-white dark:bg-white/5"
                     />
                   ) : editMode &&
                     typeof ans.punteggio === "object" &&
@@ -954,7 +954,7 @@ export function EvaluationDetailView({
                               };
                               setEditAnswers(next);
                             }}
-                            className="h-7 w-11 px-1 text-center rounded-lg bg-white"
+                            className="h-7 w-11 px-1 text-center rounded-lg bg-white dark:bg-white/5"
                           />
                         );
                       })}

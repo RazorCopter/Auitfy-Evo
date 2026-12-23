@@ -999,7 +999,7 @@ export function SisWizardView({
                   {idx + 1}. {label}
                 </span>
                 {stepMeta && (
-                  <span className="opacity-80 font-mono text-[10px]">
+                  <span className="font-mono text-[10px]">
                     ({stepMeta})
                   </span>
                 )}
@@ -1064,7 +1064,7 @@ export function SisWizardView({
               operatorName.trim() &&
               operatorName.trim().toLowerCase() !== loggedOperator.trim().toLowerCase() && (
                 <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-200">
-                  <UserCheck className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <UserCheck className="h-4 w-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
                   <p className="leading-relaxed">
                     <strong>Compilazione per conto di {operatorName}:</strong> nei documenti
                     PDF finali figurerà <strong>{operatorName}</strong> come operatore
@@ -1194,7 +1194,7 @@ export function SisWizardView({
                     >
                       {complete && <CheckCircle2 className="h-3.5 w-3.5" />}
                       <span>{sub.codice_sezione ?? `Area ${idx + 1}`}</span>
-                      <span className="font-mono text-[10px] opacity-85">
+                      <span className="font-mono text-[10px]">
                         {done}/{total}
                       </span>
                     </button>
@@ -1277,13 +1277,13 @@ export function SisWizardView({
               </div>
             ))}
 
-            <label className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-semibold text-amber-900 cursor-pointer">
+            <label className="flex items-start gap-3 rounded-2xl border border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 p-4 text-xs font-semibold text-amber-900 dark:text-amber-300 cursor-pointer">
               <Checkbox
                 checked={sez3Confirmed}
                 onCheckedChange={(v) => setSez3Confirmed(Boolean(v))}
               />
               <span className="flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700" />
+                <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
                 Confermo di aver verificato tutti gli item della Sezione 3 (bisogni
                 di supporto non ordinari) per questa compilazione.
               </span>
@@ -1326,7 +1326,7 @@ export function SisWizardView({
                       </p>
                     </div>
                     {ok ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" />
                     ) : (
                       <Button
                         type="button"
@@ -1360,7 +1360,7 @@ export function SisWizardView({
                   </p>
                 </div>
                 {sec2Done === sec2Total ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" />
                 ) : (
                   <Button
                     type="button"
@@ -1393,7 +1393,7 @@ export function SisWizardView({
                   </p>
                 </div>
                 {sec3Done === sec3Total && sez3Confirmed ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" />
                 ) : (
                   <Button
                     type="button"
@@ -1494,7 +1494,7 @@ export function SisWizardView({
               type="button"
               variant="outline"
               onClick={handleDiscardPendingDraft}
-              className="rounded-xl font-bold text-red-600 border-red-200 hover:bg-red-50 dark:border-red-500/40 dark:hover:bg-red-950/30"
+              className="rounded-xl font-bold text-red-600 dark:text-red-300 border-red-200 hover:bg-red-50 dark:border-red-500/40 dark:hover:bg-red-950/30"
             >
               NO, elimina bozza
             </Button>

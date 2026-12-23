@@ -79,7 +79,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     icon: LayoutDashboard,
     accentHex: "#3B63F6",
     softBgClass: "bg-blue-500/10",
-    textClass: "text-blue-600",
+    textClass: "text-blue-600 dark:text-blue-300",
   },
   {
     id: "compile",
@@ -87,7 +87,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     icon: FileEdit,
     accentHex: "#F59E0B",
     softBgClass: "bg-amber-500/10",
-    textClass: "text-amber-600",
+    textClass: "text-amber-700 dark:text-amber-300",
   },
   {
     id: "users",
@@ -95,7 +95,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     icon: Users,
     accentHex: "#10B981",
     softBgClass: "bg-emerald-500/10",
-    textClass: "text-emerald-600",
+    textClass: "text-emerald-700 dark:text-emerald-300",
   },
   {
     id: "protocols",
@@ -103,7 +103,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     icon: BookOpen,
     accentHex: "#8B5CF6",
     softBgClass: "bg-violet-500/10",
-    textClass: "text-violet-600",
+    textClass: "text-violet-600 dark:text-violet-300",
   },
   {
     id: "audit",
@@ -111,7 +111,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     icon: History,
     accentHex: "#3B63F6",
     softBgClass: "bg-blue-500/10",
-    textClass: "text-blue-600",
+    textClass: "text-blue-600 dark:text-blue-300",
   },
   {
     id: "settings",
@@ -119,7 +119,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     icon: Settings,
     accentHex: "#F59E0B",
     softBgClass: "bg-amber-500/10",
-    textClass: "text-amber-600",
+    textClass: "text-amber-700 dark:text-amber-300",
   },
 ];
 
@@ -215,8 +215,8 @@ export function AppShell({
       className={cn(
         "flex items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold",
         isAdmin
-          ? "border-blue-200 bg-blue-50 text-blue-700"
-          : "border-slate-200 bg-slate-100 text-slate-700"
+          ? "border-blue-200 dark:border-blue-500/40 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300"
+          : "border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
       )}
     >
       {isAdmin ? (
@@ -353,7 +353,7 @@ export function AppShell({
           {roleBadge(!expanded)}
           <ConnectionStatusIndicator compact={!expanded} />
           <div className="flex flex-col items-center gap-1">
-            <span className="text-[10px] font-medium text-muted-foreground/70">
+            <span className="text-[10px] font-medium text-muted-foreground">
               v{APP_VERSION}
             </span>
             {expanded && (
@@ -371,7 +371,7 @@ export function AppShell({
             size="sm"
             onClick={onLogout}
             className={cn(
-              "w-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700",
+              "w-full border-red-200 dark:border-red-500/40 text-red-600 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/25 hover:text-red-700 dark:hover:text-red-300",
               !expanded && "px-0"
             )}
           >
@@ -445,7 +445,7 @@ export function AppShell({
                 <Button
                   variant="outline"
                   onClick={onLogout}
-                  className="w-full border-red-200 text-red-600 hover:bg-red-50"
+                  className="w-full border-red-200 dark:border-red-500/40 text-red-600 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/25"
                 >
                   <LogOut className="mr-2 h-4 w-4" />
                   Esci

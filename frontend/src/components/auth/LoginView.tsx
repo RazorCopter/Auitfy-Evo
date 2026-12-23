@@ -402,7 +402,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
           </div>
         )}
 
-        <p className="mt-5 text-center text-[11px] font-medium text-white/40">
+        <p className="mt-5 text-center text-[11px] font-medium text-white/60">
           Autify Evo v{APP_VERSION}
         </p>
       </motion.div>

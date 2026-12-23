@@ -63,7 +63,7 @@ export function NotificationBell({
           title={label}
           className={cn(
             "relative inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-border bg-card shadow-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            unreadCount > 0 ? "text-amber-600" : "text-muted-foreground"
+            unreadCount > 0 ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"
           )}
         >
           <Bell className="h-5 w-5" />
@@ -119,8 +119,8 @@ export function NotificationBell({
                     className={cn(
                       "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
                       failed
-                        ? "bg-red-50 text-red-600"
-                        : "bg-emerald-50 text-emerald-600"
+                        ? "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-300"
+                        : "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                     )}
                   >
                     {failed ? (
