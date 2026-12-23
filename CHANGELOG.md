@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.20.0] - 2026-12-23 (Autify-Evo — Correzione dei Voti SIS Fuori Scala)
+
+### Added
+- **Voti SIS fuori scala:** in Impostazioni, scheda Backup & Ripristino, l'amministratore vede tutti i voti oltre il massimo del modulo, li porta al massimo con conferma e può annullare. I valori di partenza restano scritti nella valutazione e nel registro.
+
 ## [5.19.0] - 2026-12-23 (Autify-Evo — Cinque Nuovi Sfondi)
 
 ### Added

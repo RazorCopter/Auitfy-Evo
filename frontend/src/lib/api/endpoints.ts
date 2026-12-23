@@ -46,6 +46,18 @@ import type {
   UserUpdateRequest,
 } from "@/lib/types";
 
+export interface SisCorrectionPreview {
+  valutazioni: {
+    id_valutazione: string;
+    utente: string;
+    data: string | null;
+    voti: { domanda: string; dimensione: "F" | "D" | "T"; prima: number; dopo: number }[];
+  }[];
+  totale_voti: number;
+  conferma: string;
+  annullabili: number;
+}
+
 export const autifyApi = {
   // --- HEALTH ---
   health: async () => {
@@ -482,4 +494,16 @@ export const autifyApi = {
     apiRequest<ClearAuditLogsResponse>("/api/admin/audit-logs", {
       method: "DELETE",
     }),
+  // Voti SIS oltre il massimo del modulo
+  getSisCorrections: () => apiRequest<SisCorrectionPreview>("/api/admin/sis-correzioni"),
+  applySisCorrections: (conferma: string) =>
+    apiRequest<{ valutazioni: number; voti: number }>("/api/admin/sis-correzioni", {
+      method: "POST",
+      body: JSON.stringify({ conferma }),
+    }),
+  undoSisCorrections: () =>
+    apiRequest<{ voti_ripristinati: number; voti_non_toccati: number }>(
+      "/api/admin/sis-correzioni/annulla",
+      { method: "POST" }
+    ),
 };

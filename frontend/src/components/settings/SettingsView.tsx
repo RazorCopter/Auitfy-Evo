@@ -39,6 +39,7 @@ import type {
 } from "@/lib/types";
 import { LicenseView } from "@/components/license/LicenseView";
 import { BackgroundSettingsPanel } from "@/components/settings/BackgroundSettingsPanel";
+import { SisCorrectionPanel } from "@/components/settings/SisCorrectionPanel";
 import HoldButton from "@/components/kokonutui/hold-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1281,6 +1282,9 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
                   )}
                 </div>
               </div>
+            </div>
+            <div className="mt-4 max-w-2xl">
+              <SisCorrectionPanel />
             </div>
           </TabsContent>
         )}

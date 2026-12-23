@@ -29,6 +29,7 @@ from . import _invalidate_dashboard_cache
 from ..evaluation_contract import resolve_scale, require_new_answers, scale_snapshot, incomplete_analysis
 from ..transactions import atomic, touch_patient
 from ..database import database
+from .. import sis_correction
 from pymongo.errors import DuplicateKeyError
 
 from ._helpers import (
@@ -63,6 +64,37 @@ async def get_evaluations(id_patient: str):
         ev["data_compilazione"] = date
     evaluations.sort(key=lambda ev: (ev["data_compilazione"], str(ev.get("_id", ""))), reverse=True)
     return evaluations
+
+
+def _only_admin(auth: dict):
+    if auth.get("role") != "admin":
+        raise HTTPException(403, "Azione riservata agli amministratori")
+
+
+class SisCorrectionRequest(BaseModel):
+    conferma: str
+
+
+@admin_router.get("/sis-correzioni", tags=["Admin - Evaluations"])
+async def sis_correction_preview(auth: dict = Depends(verify_auth)):
+    _only_admin(auth)
+    return await sis_correction.preview()
+
+
+@admin_router.post("/sis-correzioni", tags=["Admin - Evaluations"])
+async def sis_correction_apply(payload: SisCorrectionRequest, auth: dict = Depends(verify_auth)):
+    _only_admin(auth)
+    result = await sis_correction.apply(payload.conferma, auth["username"])
+    _invalidate_dashboard_cache()
+    return result
+
+
+@admin_router.post("/sis-correzioni/annulla", tags=["Admin - Evaluations"])
+async def sis_correction_undo(auth: dict = Depends(verify_auth)):
+    _only_admin(auth)
+    result = await sis_correction.undo(auth["username"])
+    _invalidate_dashboard_cache()
+    return result
 
 
 @admin_router.get("/patients/{patient_id}/evaluation-scales", response_model=List[Scale], tags=["Admin - Evaluations"])
