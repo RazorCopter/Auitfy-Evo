@@ -157,6 +157,10 @@ export interface AIJobDetail {
   error_message?: string | null;
   analysis_id?: string | null;
   report_preview?: string | null;
+  sent_at?: string | null;
+  received_at?: string | null;
+  expected_seconds?: number | null;
+  server_time?: string | null;
 }
 
 export interface AiAnalysis {

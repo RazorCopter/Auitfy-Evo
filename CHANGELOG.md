@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.18.7] - 2026-12-23 (Autify-Evo — Attesa dell'Analisi IA)
+
+### Changed
+- **Avanzamento dell'analisi IA:** i passaggi e i tempi mostrati sono quelli registrati dal server. Prima scorrevano a tempo fisso, senza legame con il lavoro in corso.
+- **Tempo previsto:** dopo almeno tre analisi con lo stesso modello viene indicato quanto impiega di solito.
+- **Animazione:** nuovo nucleo di particelle senza riquadro, che cambia forma con la fase reale.
+
+### Fixed
+- **Scheda aperta:** a fine analisi si resta su *Relazioni IA* invece di tornare a *Profilo & Confronto*.
+
 ## [5.18.6] - 2026-12-23 (Autify-Evo — Anteprima IA in Modalità Scura)
 
 ### Fixed

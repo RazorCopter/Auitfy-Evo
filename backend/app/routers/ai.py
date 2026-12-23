@@ -291,6 +291,11 @@ def _public_job(document: dict) -> dict:
         "error_message": document.get("error_message"),
         "analysis_id": document.get("analysis_id"),
         "report_preview": document.get("report_preview"),
+        # Real phases, recorded by the worker when they happen.
+        "sent_at": _iso((document.get("execution") or {}).get("started_at")),
+        "received_at": _iso(document.get("received_at")),
+        "expected_seconds": document.get("expected_seconds"),
+        "server_time": _iso(datetime.now(timezone.utc)),
     }
 
 

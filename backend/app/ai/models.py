@@ -378,6 +378,10 @@ class AIJobDetail(BaseModel):
     error_message: Optional[str] = None
     analysis_id: Optional[str] = None
     report_preview: Optional[str] = None
+    sent_at: Optional[str] = None
+    received_at: Optional[str] = None
+    expected_seconds: Optional[int] = None
+    server_time: Optional[str] = None
 
 
 class AINotification(BaseModel):

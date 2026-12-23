@@ -184,6 +184,14 @@ async def test_worker_sends_codes_and_saves_names():
 
 
 @pytest.mark.asyncio
+async def test_progress_failure_does_not_lose_the_report():
+    with patch("app.job_worker.db") as database:
+        database.ai_jobs.update_one = AsyncMock(side_effect=RuntimeError("synthetic outage"))
+        await job_worker.mark_received(_job())
+        assert await job_worker.usual_seconds("gemini", "synthetic") is None
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("changes", [
     {"attachment": {"data_base64": "eA=="}}, {"token_table_encrypted": None}, {"token_table_encrypted": "enc:v2:0:x"}])
 async def test_worker_refuses_jobs_that_were_not_anonymised(changes):

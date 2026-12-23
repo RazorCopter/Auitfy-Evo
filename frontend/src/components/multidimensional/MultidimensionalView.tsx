@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { autifyApi, ApiError } from "@/lib/api";
 import type {
+  AIJobDetail,
   AIAnalyzeRequest,
   AIAttachment,
   AICapabilities,
@@ -44,12 +45,11 @@ import { Grid } from "@/components/charts/grid";
 import { YAxis } from "@/components/charts/y-axis";
 import { ChartTooltip } from "@/components/charts/tooltip";
 import HoldButton from "@/components/kokonutui/hold-button";
-import AILoadingState, { type AgentStep } from "@/components/kokonutui/ai-loading";
 import { getAuthSession } from "@/lib/auth/session";
 import { EvaluationDetailView } from "@/components/evaluation-detail/EvaluationDetailView";
+import { AiAnalysisProgress } from "@/components/multidimensional/AiAnalysisProgress";
 import { AnonymizationPreview } from "@/components/multidimensional/AnonymizationPreview";
 import { DocumentReaderView } from "@/components/reader/DocumentReaderView";
-import { AutifyParticleLoader } from "@/components/shared/AutifyParticleLoader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -94,13 +94,8 @@ const COMPARE_PALETTE = [
   "#EF4444",
 ];
 
-const LOADING_MESSAGES = [
-  "Inizializzazione modulo psicometrico...",
-  "Elaborazione correlazioni POS e San Martín...",
-  "Definizione del profilo di funzionamento...",
-  "Generazione raccomandazioni psico-educative...",
-  "Stesura della relazione educativa di sintesi tramite IA...",
-];
+const countLabel = (count: number, one: string, many: string) =>
+  count > 0 && `${count} ${count === 1 ? one : many}`;
 
 const QDV_CANONICAL_DOMAINS: {
   key: string;
@@ -233,8 +228,10 @@ export function MultidimensionalView({
   const [previewing, setPreviewing] = useState(false);
   const [maskTerms, setMaskTerms] = useState<string[]>([]);
   const [keepTerms, setKeepTerms] = useState<string[]>([]);
+  // Resta sulla scheda aperta quando i dati si ricaricano, per esempio a fine analisi.
+  const [activeTab, setActiveTab] = useState("profilo");
   const [analyzing, setAnalyzing] = useState(false);
-  const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
+  const [aiJob, setAiJob] = useState<AIJobDetail | null>(null);
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingNoteText, setEditingNoteText] = useState("");
@@ -306,14 +303,6 @@ export function MultidimensionalView({
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  useEffect(() => {
-    if (!analyzing) return;
-    const t = setInterval(() => {
-      setLoadingMsgIdx((i) => (i + 1) % LOADING_MESSAGES.length);
-    }, 2500);
-    return () => clearInterval(t);
-  }, [analyzing]);
 
   const posScale = useMemo(
     () => scales.find((s) => classifyScaleKind(s) === "pos") ?? null,
@@ -390,6 +379,15 @@ export function MultidimensionalView({
     keep_terms: keep,
   });
 
+  const aiSources = [
+    countLabel(selectedEvalIds.length, "valutazione", "valutazioni"),
+    countLabel(selectedHistoryIds.length, "relazione", "relazioni"),
+    attachment && "1 allegato",
+    aiNotes.trim() && "note",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
   const loadPreview = async (mask: string[], keep: string[]) => {
     setPreviewing(true);
     try {
@@ -422,6 +420,7 @@ export function MultidimensionalView({
 
   const handleRunAi = async (previewHash?: string) => {
     setPreview(null);
+    setAiJob(null);
     setAnalyzing(true);
     try {
       const res = await autifyApi.analyzeWithAi({
@@ -433,9 +432,10 @@ export function MultidimensionalView({
       if (res.job_id) {
         let done = false;
         while (!done && mountedRef.current) {
-          await new Promise((r) => setTimeout(r, 3000));
+          await new Promise((r) => setTimeout(r, 1500));
           if (!mountedRef.current) return;
           const job = await autifyApi.getAiJob(res.job_id);
+          setAiJob(job);
           if (job.status === "completed") {
             done = true;
             toast.success("Relazione educativa IA generata in bozza!");
@@ -961,7 +961,7 @@ export function MultidimensionalView({
           Caricamento profilo multidimensionale...
         </div>
       ) : (
-        <Tabs defaultValue="profilo" className="space-y-5">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
           <TabsList className="flex flex-wrap h-auto group-data-[orientation=horizontal]/tabs:h-auto gap-1.5 rounded-2xl border border-border bg-card/85 backdrop-blur-xl p-1.5 shadow-xs">
             <TabsTrigger value="profilo" className="gap-1.5 rounded-xl px-4 py-2 text-xs font-bold">
               <Layers className="h-3.5 w-3.5" />
@@ -1329,27 +1329,7 @@ export function MultidimensionalView({
               </div>
 
               {analyzing ? (
-                <div className="flex flex-col items-center justify-center py-2 space-y-4">
-                  <AutifyParticleLoader
-                    mode="orb"
-                    height={175}
-                    ariaLabel="Intelligenza Artificiale in elaborazione"
-                  />
-                  <AILoadingState
-                    collapseWhenDone={false}
-                    steps={LOADING_MESSAGES.map<AgentStep>((label, idx) => ({
-                      id: `ai-step-${idx}`,
-                      label,
-                      status:
-                        idx < loadingMsgIdx
-                          ? "done"
-                          : idx === loadingMsgIdx
-                            ? "running"
-                            : "pending",
-                    }))}
-                    className="w-full"
-                  />
-                </div>
+                <AiAnalysisProgress job={aiJob} sources={aiSources} />
               ) : (
                 <>
                   <div className="space-y-2">

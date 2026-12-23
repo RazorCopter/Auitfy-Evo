@@ -5,6 +5,7 @@ import json
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
+from statistics import median
 from fastapi import HTTPException
 from .database import database as db
 from .transactions import atomic, touch_patient
@@ -121,6 +122,30 @@ async def claim():
     return await atomic(acquire)
 
 
+async def usual_seconds(provider, model):
+    """Median time of the latest answers from the same model. Only shown while waiting: it never stops a job."""
+    try:
+        recent = await db.ai_jobs.find(
+            {"status": "completed", "execution.provider": provider, "execution.requested_model": model,
+             "received_at": {"$ne": None}},
+            {"execution.started_at": 1, "received_at": 1}).sort("created_at", -1).limit(10).to_list(length=10)
+        if len(recent) < 3:
+            return None
+        return round(median((job["received_at"] - job["execution"]["started_at"]).total_seconds() for job in recent))
+    except Exception:
+        logger.warning("Durata media delle analisi IA non disponibile")
+        return None
+
+
+async def mark_received(job):
+    """Progress only: failing here must not lose a report that was already paid for."""
+    try:
+        await db.ai_jobs.update_one({"id": job["id"], "status": "running", "lease_token": job["lease_token"]},
+                                    {"$set": {"received_at": datetime.now(timezone.utc)}})
+    except Exception:
+        logger.warning("Avanzamento del job IA %s non registrato", job["id"])
+
+
 async def process(job):
     from .routers.settings import get_or_migrate_ai_settings
     try:
@@ -158,7 +183,8 @@ async def process(job):
         recorded = await db.ai_jobs.update_one(
             {"id": job["id"], "status": "running", "lease_token": job["lease_token"],
              "lease_expires_at": {"$gt": datetime.now(timezone.utc)}},
-            {"$set": {"execution": execution}})
+            {"$set": {"execution": execution,
+                      "expected_seconds": await usual_seconds(stored.active_provider, config.model)}})
         if not recorded.matched_count:
             return
         job["execution"] = execution
@@ -166,6 +192,7 @@ async def process(job):
         report, usage = await asyncio.wait_for(adapter.generate(
             system_prompt=job["system_prompt"], user_prompt=job["user_prompt"],
         ), timeout=650)
+        await mark_received(job)
         report, unresolved = restore(report, token_table)
         if unresolved:
             job["provenance"] = {**job["provenance"], "unresolved_codes": unresolved}

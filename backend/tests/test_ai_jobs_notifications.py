@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -28,6 +28,33 @@ async def test_job_lifecycle_rejects_job_for_replaced_account():
         await job_worker.process(job)
     adapter.assert_not_called()
     assert publish.await_args.kwargs["error"]
+
+
+@pytest.mark.anyio
+async def test_usual_time_is_the_median_of_real_answers():
+    from app import job_worker
+    start = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
+
+    def jobs(seconds):
+        return MockCollection("ai_jobs", [
+            {"id": f"job_{n}", "status": "completed", "created_at": start, "execution": {"started_at": start},
+             "execution.provider": "gemini", "execution.requested_model": "synthetic",
+             "received_at": start + timedelta(seconds=value)} for n, value in enumerate(seconds)])
+
+    with patch.object(job_worker.db, "ai_jobs", jobs([40, 50, 300])):
+        assert await job_worker.usual_seconds("gemini", "synthetic") == 50
+    with patch.object(job_worker.db, "ai_jobs", jobs([40, 50])):
+        assert await job_worker.usual_seconds("gemini", "synthetic") is None
+
+
+def test_job_reports_real_phases_without_prompts():
+    now = datetime.now(timezone.utc)
+    public = ai_router._public_job({
+        "id": "job_1", "username": "admin", "status": "running", "created_at": now, "started_at": now,
+        "execution": {"started_at": now, "endpoint_hash": "x"}, "expected_seconds": 50, "user_prompt": "testo"})
+    assert public["sent_at"] == now.isoformat() and public["received_at"] is None
+    assert public["expected_seconds"] == 50
+    assert not {"execution", "user_prompt"} & set(public)
 
 
 def test_notifications_are_isolated_and_read_updates_badge(client, setup_mock_db):
