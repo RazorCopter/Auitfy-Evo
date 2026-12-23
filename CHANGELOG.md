@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.18.6] - 2026-12-23 (Autify-Evo — Anteprima IA in Modalità Scura)
+
+### Fixed
+- **Anteprima prima dell'invio all'IA:** in modalità scura il testo era chiaro su riquadro bianco e non si leggeva.
+
 ## [5.18.5] - 2026-12-23 (Autify-Evo — Anteprima a Schede)
 
 ### Changed

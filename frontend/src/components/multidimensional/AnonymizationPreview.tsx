@@ -123,7 +123,7 @@ export function AnonymizationPreview({
                   {section.nome}
                   {(section.nome === current ||
                     openedTabs.includes(section.nome)) && (
-                    <Check className="h-3 w-3 text-emerald-600" />
+                    <Check className="h-3 w-3 text-emerald-700 dark:text-emerald-300" />
                   )}
                 </TabsTrigger>
               ))}
@@ -133,7 +133,7 @@ export function AnonymizationPreview({
             <TabsContent
               key={section.nome}
               value={section.nome}
-              className="max-h-[48vh] min-h-48 space-y-1 overflow-y-auto rounded-xl border border-border bg-white p-4"
+              className="max-h-[48vh] min-h-48 space-y-1 overflow-y-auto rounded-xl border border-border bg-white dark:bg-white/5 p-4"
             >
               <h3 className="text-xs font-extrabold text-muted-foreground">
                 {section.nome}
@@ -144,7 +144,7 @@ export function AnonymizationPreview({
                     <mark
                       key={index}
                       title={values.get(part)}
-                      className="rounded bg-emerald-100 px-1 text-xs font-bold text-emerald-900"
+                      className="rounded bg-emerald-100 dark:bg-emerald-500/25 px-1 text-xs font-bold text-emerald-900 dark:text-emerald-300"
                     >
                       {part}
                     </mark>
