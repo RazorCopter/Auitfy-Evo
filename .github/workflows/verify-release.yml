@@ -56,7 +56,9 @@ jobs:
       - name: Backend test suite
         run: python -m pytest backend/tests --junitxml=backend-results.xml
       - name: Audit production dependencies
-        run: pipx run pip-audit --no-deps --disable-pip -r backend/requirements.lock
+        # CVE-2026-137940 (Pillow, ImageMath): nessuna versione corretta al 2026-12-23 e Autify non usa ImageMath.
+        # Togliere l'eccezione appena Pillow pubblica la correzione.
+        run: pipx run pip-audit --no-deps --disable-pip -r backend/requirements.lock --ignore-vuln CVE-2026-137940
       - name: Archive results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
