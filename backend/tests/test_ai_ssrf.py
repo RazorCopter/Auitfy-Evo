@@ -16,7 +16,7 @@ def test_is_private_ip():
     assert is_private_ip("8.8.8.8") is False
     assert is_private_ip("1.1.1.1") is False
 
-def test_validate_base_url_valid_public():
+def test_validate_base_url_valid_public(public_dns):
     url = "https://api.openai.com/v1"
     assert validate_base_url(url) == "https://api.openai.com/v1"
 

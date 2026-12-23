@@ -192,7 +192,7 @@ async def test_restore_history_and_legacy_migration(http, terms_database):
     assert (await http.get(BASE + "/terms/current", headers=headers)).status_code == 401
     assert await terms_database.audit_logs.count_documents({"azione": "TERMS_PUBLISHED"}) == 1
     data["metadata"]["schema_version"] = 2
-    for name in backup_service.TERMS_COLLECTIONS:
+    for name in backup_service.TERMS_COLLECTIONS | {"evaluation_drafts"}:
         del data["collections"][name]
     await backup_service.restore_document(terms_database, data, "admin", maintenance=True)
     assert await terms_database.terms_acknowledgements.count_documents({}) == 0

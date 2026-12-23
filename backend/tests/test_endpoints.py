@@ -413,6 +413,8 @@ def setup_mock_db(mock_patients, mock_scales, mock_evaluations, mock_users):
         if hasattr(target, "atomic"):
             patches.append(patch.object(target, "atomic", atomic))
     patches.append(patch("app.ai_context.db", database))
+    patches.append(patch("app.scale_import.scales_collection", mock_scales_coll))
+    patches.append(patch("app.scale_import.evaluations_collection", mock_evals_coll))
     # Also patch the auth module's own users_collection
     patches.append(patch("app.auth.users_collection", mock_users_coll))
 
@@ -583,7 +585,7 @@ def test_import_scale_success(client, setup_mock_db):
     assert response.status_code == 200
     result = response.json()
     
-    assert result["message"] == "Scala importata con successo"
+    assert result["message"] == "Scala importata con successo (v1)"
     assert result["id"] == "scala_test_import"
     assert result["nome"] == "Scala di Test Importazione"
     assert result["sezioni"] == 1

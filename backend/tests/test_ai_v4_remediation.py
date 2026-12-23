@@ -88,7 +88,7 @@ def test_discover_models_admin_endpoint(setup_mock_db):
 # 2. CUSTOM HEADERS ENCRYPTION & MASKING
 # ==============================================================================
 
-def test_custom_headers_encryption_and_masking_roundtrip(setup_mock_db):
+def test_custom_headers_encryption_and_masking_roundtrip(setup_mock_db, public_dns):
     admin_token = create_access_token(username="admin", role="admin", ai_enabled=True)
     c = TestClient(app)
     c.headers.update({"Authorization": f"Bearer {admin_token}"})

@@ -3,7 +3,7 @@ from app.ai.crypto import encrypt_secret
 from .test_endpoints import MockCollection, client, setup_mock_db, mock_patients, mock_scales, mock_evaluations, mock_users
 
 
-def test_get_and_patch_ai_settings_endpoint(client, setup_mock_db):
+def test_get_and_patch_ai_settings_endpoint(client, setup_mock_db, public_dns):
     """Verifica GET e PATCH /api/admin/settings/ai con protezione chiavi e preservazione."""
 
     initial_doc = {

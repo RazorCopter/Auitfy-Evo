@@ -91,6 +91,11 @@ async def test_export_normalizes_historical_dates_without_updating_db(db, archiv
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure_collection", BACKUP_COLLECTIONS)
 async def test_real_transaction_rolls_back_failure_in_every_collection(db, archive, monkeypatch, failure_collection):
+    if failure_collection == "evaluation_drafts":
+        archive["collections"]["evaluation_drafts"] = [{
+            "id": "draft_1", "operatore_compilatore": "admin", "id_paziente": "pat_1", "id_scala": "scale_1",
+            "updated_at": datetime(2026, 10, 29, 12, tzinfo=timezone.utc),
+        }]
     if failure_collection == "terms_acknowledgements":
         from app.terms_service import bundled_publications
         doc = next(d for d in bundled_publications() if d["version"] == "2.0")

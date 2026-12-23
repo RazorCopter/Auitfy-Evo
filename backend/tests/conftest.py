@@ -27,3 +27,10 @@ def terms_previously_acknowledged(request, monkeypatch):
         return {"required": False}, None
 
     monkeypatch.setattr("app.terms_service.operator_status", confirmed)
+
+
+@pytest.fixture
+def public_dns(monkeypatch):
+    """Risolve ogni host su un indirizzo pubblico, senza dipendere dalla rete."""
+    monkeypatch.setattr("app.ai.ssrf.socket.getaddrinfo",
+                        lambda *a, **k: [(None, None, None, None, ("8.8.8.8", 443))])
