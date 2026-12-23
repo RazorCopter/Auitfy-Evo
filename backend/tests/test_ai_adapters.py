@@ -122,6 +122,28 @@ async def test_openai_compatible_adapter(monkeypatch):
     assert captured_headers.get("X-Tenant-ID") == "clinic-01"
     assert "Bearer omni-secret-key" in captured_headers.get("Authorization", "")
 
+def test_compatible_errors_explain_login_redirect_and_missing_path():
+    page = "<html><title>302 Found</title></html>"
+    root = OpenAICompatibleAdapter(base_url="https://gateway.example.com")
+    assert "login" in root._parse_compatible_error(302, page)
+    assert "<html>" not in root._parse_compatible_error(302, page) + root._parse_compatible_error(404, page)
+    assert "/v1" in root._parse_compatible_error(404, '{"error": "Not found"}')
+    complete = OpenAICompatibleAdapter(base_url="https://gateway.example.com/v1")
+    message = complete._parse_compatible_error(404, '{"error": {"message": "Model not found"}}')
+    assert message == "Errore Gateway (404): Model not found"
+
+
+@pytest.mark.anyio
+async def test_discovery_redirect_is_a_gateway_error(monkeypatch):
+    async def mock_get(client_self, url, *args, **kwargs):
+        return httpx.Response(302, text="<html></html>", request=httpx.Request("GET", str(url)))
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+    with pytest.raises(HTTPException) as caught:
+        await OpenAICompatibleAdapter(base_url="https://gateway.example.com/v1").fetch_available_models()
+    assert caught.value.status_code == 502
+
+
 def test_adapter_factory():
     stored = AISettingsStored(
         active_provider="gemini",

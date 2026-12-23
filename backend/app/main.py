@@ -38,7 +38,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Autify API",
     description="API per la piattaforma Multi-Frontend (Admin/Client) Autify di Valutazione Multidimensionale.",
-    version="5.18.2",
+    version="5.18.4",
     lifespan=lifespan,
 )
 
@@ -89,6 +89,10 @@ async def health_check():
 from .ai.crypto import SecretConfigurationError, SecretDecryptionError
 
 @app.exception_handler(SecretConfigurationError)
+async def missing_ai_key(request, exc):
+    return JSONResponse(status_code=503, content={"detail": f"Chiavi IA non salvabili: configurazione del server incompleta. {exc}."})
+
+
 @app.exception_handler(SecretDecryptionError)
 async def unavailable_ai_key(request, exc):
     return JSONResponse(status_code=503, content={"detail": "Chiavi IA non disponibili: verificare il keyring senza sovrascrivere le impostazioni"})

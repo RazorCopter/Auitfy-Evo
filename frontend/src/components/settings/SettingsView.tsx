@@ -256,9 +256,27 @@ export function SettingsView({ isAdmin, initialTab }: SettingsViewProps) {
   const handleTestAi = async () => {
     setTestingAi(true);
     try {
-      const res = await autifyApi.testAiConnection({ provider });
+      // Prova i valori sullo schermo, anche se non ancora salvati.
+      const onScreen = {
+        gemini: { model: geminiModel, api_key: geminiKey },
+        openai: { model: openaiModel, api_key: openaiKey },
+        openai_compatible: {
+          model: compatModel,
+          api_key: compatKey,
+          base_url: compatBaseUrl.trim() || undefined,
+          protocol: compatProtocol,
+        },
+      }[provider];
+      const res = await autifyApi.testAiConnection({
+        provider,
+        ...onScreen,
+        model: onScreen.model.trim() || undefined,
+        api_key: onScreen.api_key.trim() || undefined,
+      });
       if (res.success) {
-        toast.success(`Connessione riuscita (${res.provider} · ${res.model})`);
+        toast.success(
+          `Connessione riuscita (${res.provider} · ${res.model}). Se hai cambiato qualcosa, salva la configurazione.`
+        );
       } else {
         toast.error(res.message);
       }

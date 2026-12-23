@@ -1,6 +1,7 @@
 import base64
 import json
 import time
+from urllib.parse import urlsplit
 from typing import Dict, List, Optional, Tuple
 import httpx
 from fastapi import HTTPException
@@ -43,6 +44,19 @@ class OpenAICompatibleAdapter(BaseAIAdapter):
         return f"{clean}/chat/completions"
 
     def _parse_compatible_error(self, status_code: int, body: str) -> str:
+        if 300 <= status_code < 400:
+            return (f"Il gateway rimanda a un'altra pagina ({status_code}), di solito un login come Cloudflare Access. "
+                    "L'indirizzo usato da Autify deve accettare la chiave API senza passare da un login.")
+        if body.lstrip()[:1] == "<":
+            return f"Errore Gateway ({status_code}): risposta non valida, è una pagina web. Verificare l'indirizzo.{self._path_hint()}"
+        if status_code == 404:
+            return self._gateway_message(status_code, body) + self._path_hint()
+        return self._gateway_message(status_code, body)
+
+    def _path_hint(self) -> str:
+        return "" if urlsplit(self.base_url).path.strip("/") else " L'indirizzo di solito termina con /v1."
+
+    def _gateway_message(self, status_code: int, body: str) -> str:
         try:
             data = json.loads(body)
             err = data.get("error")
@@ -129,7 +143,7 @@ class OpenAICompatibleAdapter(BaseAIAdapter):
                 res = await client.post(url, headers=headers, json=payload)
                 if res.status_code != 200:
                     err = self._parse_compatible_error(res.status_code, res.text)
-                    raise HTTPException(status_code=502 if res.status_code >= 500 else res.status_code, detail=err)
+                    raise HTTPException(status_code=res.status_code if 400 <= res.status_code < 500 else 502, detail=err)
                 return res.json()
 
         data = await self._execute_with_retry(_do_req)
@@ -212,7 +226,7 @@ class OpenAICompatibleAdapter(BaseAIAdapter):
             if res.status_code != 200:
                 err = self._parse_compatible_error(res.status_code, res.text)
                 raise HTTPException(
-                    status_code=502 if res.status_code >= 500 else res.status_code,
+                    status_code=res.status_code if 400 <= res.status_code < 500 else 502,
                     detail=f"Impossibile recuperare i modelli: {err}",
                 )
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.18.4] - 2026-12-23 (Autify-Evo — Test Connessione IA)
+
+### Fixed
+- **Test Connessione IA**: prova i valori sullo schermo, anche non ancora salvati. Prima usava solo l'ultima configurazione salvata.
+- **Errori del gateway**: rinvio a una pagina di login, pagina web al posto della risposta e `/v1` mancante sono spiegati in italiano.
+- **Chiave del server mancante**: il salvataggio indica che va configurata `AI_SETTINGS_ENCRYPTION_KEY`.
+
 ## [5.18.2] - 2026-12-23 (Autify-Evo — Relazioni Precedenti da Approvare)
 
 ### Fixed

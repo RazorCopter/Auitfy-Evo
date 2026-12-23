@@ -70,3 +70,31 @@ def test_get_and_patch_ai_settings_endpoint(client, setup_mock_db, public_dns):
         })
         assert res_clear.status_code == 200
         assert res_clear.json()["gemini"]["api_key"]["configured"] is False
+
+
+def test_connection_uses_unsaved_values(client, setup_mock_db, monkeypatch):
+    """Il test prova i valori inviati, non la configurazione salvata."""
+    tried = {}
+
+    async def fake_test(self):
+        tried.update(model=self.model, base_url=self.base_url, protocol=self.protocol, api_key=self.api_key)
+        return True, 1.0, "ok"
+
+    monkeypatch.setattr("app.ai.adapters.openai_compatible.OpenAICompatibleAdapter.test_connection", fake_test)
+    saved = {"id": "global_settings", "ai": {"active_provider": "openai_compatible", "openai_compatible": {
+        "base_url": "https://old.example.com/v1", "model": "old-model", "api_key_encrypted": encrypt_secret("saved-key-1234")}}}
+    with patch("app.routers.settings.settings_collection", MockCollection("settings", [saved])):
+        res = client.post("/api/admin/ai/test-connection", json={
+            "provider": "openai_compatible", "model": "new-model",
+            "base_url": "https://new.example.com/v1", "protocol": "responses"})
+    assert res.status_code == 200 and res.json()["model"] == "new-model"
+    assert tried == {"model": "new-model", "base_url": "https://new.example.com/v1",
+                     "protocol": "responses", "api_key": "saved-key-1234"}
+
+
+def test_missing_server_key_is_explained(client, setup_mock_db, monkeypatch):
+    monkeypatch.setenv("AI_SETTINGS_ENCRYPTION_KEY", "")
+    with patch("app.routers.settings.settings_collection", MockCollection("settings", [])):
+        res = client.patch("/api/admin/settings/ai", json={"gemini": {"api_key": "synthetic-key-123456"}})
+    assert res.status_code == 503
+    assert "AI_SETTINGS_ENCRYPTION_KEY" in res.json()["detail"]
