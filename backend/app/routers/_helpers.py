@@ -35,7 +35,8 @@ async def verify_auth(request: Request) -> dict:
             and len(path.split("/")) == 6)
     )
 
-    # L'educatore può salvare valutazioni e bozze; per il resto è in sola lettura come il Viewer.
+    # L'educatore può salvare valutazioni e bozze e, se abilitato all'IA, approvare le relazioni
+    # (abilitazione verificata dall'handler); per il resto è in sola lettura come il Viewer.
     # L'eliminazione di una bozza resta limitata al proprietario dal relativo handler.
     educator_write = auth_context["role"] == "educatore" and (
         (request.method, path) in (
@@ -45,6 +46,10 @@ async def verify_auth(request: Request) -> dict:
         or (request.method == "DELETE"
             and path.startswith("/api/client/evaluation-drafts/")
             and len(path.split("/")) == 5)
+        or (request.method == "POST"
+            and path.startswith("/api/admin/patients/ai-analyses/")
+            and path.endswith("/approve")
+            and len(path.split("/")) == 7)
     )
 
     # Blocca le modifiche di stato per chi non è amministratore

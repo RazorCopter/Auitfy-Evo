@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.17.1] - 2026-12-23 (Autify-Evo — Approvazione Relazioni IA per l'Educatore)
+
+### Changed
+- **Approvazione delle relazioni IA:** oltre all'amministratore, può approvarle l'educatore abilitato all'IA. Il registro indica chi ha approvato. Note ed eliminazione delle relazioni restano all'amministratore; il profilo Viewer non approva.
+- **Pulsante *Approva relazione*:** sostituisce il riquadro con scritte in inglese e un'opzione *Don't ask again* senza effetto.
+
 ## [5.17.0] - 2026-12-23 (Autify-Evo — Ruolo Educatore, Backup Compresso, Verifica Scale)
 
 ### Added

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   BookOpenCheck,
+  CheckCircle2,
   Download,
   ExternalLink,
   FilePlus2,
@@ -42,7 +43,7 @@ import { YAxis } from "@/components/charts/y-axis";
 import { ChartTooltip } from "@/components/charts/tooltip";
 import HoldButton from "@/components/kokonutui/hold-button";
 import AILoadingState, { type AgentStep } from "@/components/kokonutui/ai-loading";
-import AIToolApproval from "@/components/kokonutui/ai-tool-approval";
+import { getAuthSession } from "@/lib/auth/session";
 import { EvaluationDetailView } from "@/components/evaluation-detail/EvaluationDetailView";
 import { DocumentReaderView } from "@/components/reader/DocumentReaderView";
 import { AutifyParticleLoader } from "@/components/shared/AutifyParticleLoader";
@@ -190,6 +191,10 @@ export function MultidimensionalView({
   >({});
   const [savedAiReports, setSavedAiReports] = useState<AiAnalysis[]>([]);
   const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
+  const canApproveReports =
+    isAdmin ||
+    (getAuthSession()?.role === "educatore" &&
+      capabilities?.can_analyze === true);
 
   // Navigazione interna
   const [selectedDetailScale, setSelectedDetailScale] =
@@ -1533,33 +1538,15 @@ export function MultidimensionalView({
                               Note
                             </Button>
                           )}
-                          {isAdmin && isDraft && (
-                            <div className="w-full pt-2">
-                              <AIToolApproval
-                                calls={[
-                                  {
-                                    id: rep.id,
-                                    tool: "approve_report",
-                                    title: "Approva Relazione Educativa",
-                                    input: {
-                                      id_relazione: rep.id,
-                                      hash_verifica: (
-                                        rep.report_hash ?? "non_disponibile"
-                                      ).slice(0, 16),
-                                      fonti: rep.evaluations_used.length,
-                                    },
-                                    reason:
-                                      "Conferma la revisione educativa per consolidare il documento ufficiale PDF.",
-                                    state: "approval-requested",
-                                  },
-                                ]}
-                                onRespond={(_callId, approved) => {
-                                  if (approved) {
-                                    handleApproveReport(rep);
-                                  }
-                                }}
-                              />
-                            </div>
+                          {canApproveReports && isDraft && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleApproveReport(rep)}
+                              className="gap-1 rounded-xl text-xs font-bold"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Approva relazione
+                            </Button>
                           )}
                           {isAdmin && (
                             <HoldButton

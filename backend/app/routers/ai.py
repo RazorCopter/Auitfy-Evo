@@ -114,8 +114,9 @@ class ApproveAnalysisRequest(BaseModel):
 
 @admin_router.post("/patients/ai-analyses/{id_analysis}/approve", tags=["Admin - AI Analyses"])
 async def approve_analysis(id_analysis: str, payload: ApproveAnalysisRequest, auth: dict = Depends(verify_auth)):
-    if auth["role"] != "admin":
-        raise HTTPException(403, "Solo un amministratore puo approvare la relazione revisionata")
+    educator_enabled = auth["role"] == "educatore" and auth.get("ai_enabled") is True
+    if auth["role"] != "admin" and not educator_enabled:
+        raise HTTPException(403, "Solo un amministratore o un educatore abilitato all'IA può approvare la relazione")
     async def approve(session):
         report = await database.ai_analyses.find_one({"id": id_analysis}, session=session)
         if not report:

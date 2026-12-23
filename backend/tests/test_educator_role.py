@@ -1,11 +1,13 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from bson import ObjectId
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app.ai.models import AISettingsStored
 from app.auth import create_access_token
+from app.ai_context import text_hash
 from app.main import app
 from tests.test_endpoints import (  # noqa: F401
     mock_evaluations,
@@ -79,3 +81,27 @@ def test_educator_uses_ai_only_when_enabled_by_admin(educator, setup_mock_db, ai
         response = educator.post("/api/admin/ai/analyze", json={
             "id_paziente": "pat_1", "evaluation_ids": ["ev_1"]})
     assert response.status_code == (409 if ai_enabled else 403), response.text
+
+
+@pytest.mark.parametrize("role, ai_enabled, expected", [
+    ("educatore", True, 200),
+    ("educatore", False, 403),
+    ("viewer", True, 403),
+])
+def test_report_approval_needs_educator_enabled_for_ai(educator, setup_mock_db, role, ai_enabled, expected):  # noqa: F811
+    setup_mock_db["users"].documents[1].update(role=role, ai_enabled=ai_enabled)
+    reports = setup_mock_db["ai_analyses"]
+    reports.documents.append({"_id": ObjectId(), "id": "rel_1", "id_paziente": "pat_1", "report": "Testo",
+                              "review_status": "draft"})
+    response = educator.post("/api/admin/patients/ai-analyses/rel_1/approve", json={"report_hash": text_hash("Testo")})
+    assert response.status_code == expected, response.text
+    saved = reports.documents[0]
+    assert saved["review_status"] == ("approved" if expected == 200 else "draft")
+    if expected == 200:
+        assert saved["reviewed_by"] == "educatore_1"
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_enabled_educator_cannot_edit_or_delete_reports(educator, setup_mock_db, method):  # noqa: F811
+    setup_mock_db["users"].documents[1]["ai_enabled"] = True
+    assert educator.request(method, "/api/admin/patients/ai-analyses/rel_1", json={"notes": "x"}).status_code == 403
