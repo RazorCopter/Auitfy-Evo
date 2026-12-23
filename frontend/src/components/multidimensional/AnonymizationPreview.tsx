@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { EyeOff, Info, Loader2, ShieldCheck, Undo2 } from "lucide-react";
+import { Check, EyeOff, Info, Loader2, ShieldCheck, Undo2 } from "lucide-react";
 import type { AIPreviewResponse } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const CODE_PATTERN = /(\[(?:UTENTE|PERSONA|LUOGO|ENTE|DATA|CONTATTO|INDIRIZZO|CODICE|ALTRO)_\d+\])/g;
 
@@ -42,6 +43,34 @@ export function AnonymizationPreview({
   const confirmed = confirmedHash === preview.preview_hash;
   const values = new Map(preview.items.map((item) => [item.codice, item.valore]));
 
+  // Una scheda per ogni testo: due relazioni della stessa data restano distinte.
+  const sections = preview.sections.map((section, index, all) => {
+    const same = all.filter((other) => other.titolo === section.titolo);
+    return {
+      ...section,
+      nome:
+        same.length > 1
+          ? `${section.titolo} (${same.indexOf(section) + 1})`
+          : section.titolo,
+    };
+  });
+  const [activeTab, setActiveTab] = useState<string | null>(null);
+  const [openedTabs, setOpenedTabs] = useState<string[]>([]);
+  const current =
+    sections.find((section) => section.nome === activeTab)?.nome ??
+    sections[0]?.nome ??
+    "";
+  // Con le schede parte del testo è nascosta: la conferma richiede di averle aperte tutte.
+  const unread = sections.filter(
+    (section) =>
+      section.nome !== current && !openedTabs.includes(section.nome)
+  ).length;
+
+  const openTab = (name: string) => {
+    setOpenedTabs((previous) => [...previous, current, name]);
+    setActiveTab(name);
+  };
+
   const addTerm = () => {
     const value = term.trim();
     if (value.length < 2) return;
@@ -56,7 +85,7 @@ export function AnonymizationPreview({
     <Dialog open onOpenChange={(open) => !open && !busy && onCancel()}>
       <DialogContent
         showCloseButton={false}
-        className="max-h-[92vh] overflow-y-auto sm:max-w-3xl"
+        className="max-h-[92vh] overflow-y-auto sm:max-w-5xl"
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -81,11 +110,33 @@ export function AnonymizationPreview({
           </p>
         ))}
 
-        <div className="max-h-[38vh] space-y-4 overflow-y-auto rounded-xl border border-border bg-white dark:bg-white/5 p-4">
-          {preview.sections.map((section) => (
-            <section key={section.titolo} className="space-y-1">
+        <Tabs value={current} onValueChange={openTab} className="min-w-0">
+          {sections.length > 1 && (
+            <TabsList className="h-auto! w-full flex-wrap justify-start gap-1">
+              {sections.map((section) => (
+                <TabsTrigger
+                  key={section.nome}
+                  value={section.nome}
+                  disabled={busy}
+                  className="h-8 flex-none px-3 text-xs font-bold"
+                >
+                  {section.nome}
+                  {(section.nome === current ||
+                    openedTabs.includes(section.nome)) && (
+                    <Check className="h-3 w-3 text-emerald-600" />
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          )}
+          {sections.map((section) => (
+            <TabsContent
+              key={section.nome}
+              value={section.nome}
+              className="max-h-[48vh] min-h-48 space-y-1 overflow-y-auto rounded-xl border border-border bg-white p-4"
+            >
               <h3 className="text-xs font-extrabold text-muted-foreground">
-                {section.titolo}
+                {section.nome}
               </h3>
               <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                 {section.testo.split(CODE_PATTERN).map((part, index) =>
@@ -93,7 +144,7 @@ export function AnonymizationPreview({
                     <mark
                       key={index}
                       title={values.get(part)}
-                      className="rounded bg-emerald-100 dark:bg-emerald-500/25 px-1 text-xs font-bold text-emerald-900 dark:text-emerald-300"
+                      className="rounded bg-emerald-100 px-1 text-xs font-bold text-emerald-900"
                     >
                       {part}
                     </mark>
@@ -102,9 +153,9 @@ export function AnonymizationPreview({
                   )
                 )}
               </p>
-            </section>
+            </TabsContent>
           ))}
-        </div>
+        </Tabs>
 
         <form
           className="flex gap-2"
@@ -202,7 +253,7 @@ export function AnonymizationPreview({
         <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 p-3 text-xs font-semibold text-amber-900 dark:text-amber-300">
           <Checkbox
             checked={confirmed}
-            disabled={busy}
+            disabled={busy || unread > 0}
             onCheckedChange={(v) =>
               setConfirmedHash(v ? preview.preview_hash : null)
             }
@@ -210,6 +261,11 @@ export function AnonymizationPreview({
           <span>
             Ho riletto il testo: non contiene dati che fanno riconoscere
             l&apos;utente.
+            {unread > 0 && (
+              <span className="block font-medium">
+                Schede ancora da aprire: {unread}.
+              </span>
+            )}
           </span>
         </label>
 
@@ -226,7 +282,7 @@ export function AnonymizationPreview({
           <Button
             type="button"
             onClick={onConfirm}
-            disabled={busy || !confirmed}
+            disabled={busy || !confirmed || unread > 0}
             className="gap-2 rounded-xl font-bold"
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}

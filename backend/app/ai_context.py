@@ -102,7 +102,7 @@ async def capture_context(body, system_prompt, *, preview=False):
         if not parent:
             raise HTTPException(404, "Utente attivo non disponibile")
         await touch_patient(body.id_paziente, session, active=True, expected_id=parent["_id"])
-        inputs, sources, reports, report_sources = [], [], [], []
+        inputs, sources, reports, report_sources, report_titles = [], [], [], [], []
         for index, ident in enumerate(ids, 1):
             ev = await db.evaluations.find_one({"id_valutazione": ident, "id_paziente": body.id_paziente}, session=session)
             if not ev or not ev.get("snapshot_scala"):
@@ -136,10 +136,12 @@ async def capture_context(body, system_prompt, *, preview=False):
             if previous.get("reviewed_report_hash") != report_hash:
                 raise HTTPException(409, "La relazione e cambiata dopo la revisione")
             reports.append(previous["report"])
+            written = previous.get("timestamp")
+            report_titles.append(f"Relazione del {written:%d/%m/%Y}" if isinstance(written, datetime) else f"Relazione precedente {index}")
             report_sources.append({"id": ident, "report_hash": report_hash})
-        return parent, inputs, sources, reports, report_sources
+        return parent, inputs, sources, reports, report_sources, report_titles
 
-    parent, inputs, sources, reports, report_sources = await atomic(collect)
+    parent, inputs, sources, reports, report_sources, report_titles = await atomic(collect)
     notes = (body.notes or "").strip() or None
     registry = await known_people(parent)
     try:
@@ -169,7 +171,7 @@ async def capture_context(body, system_prompt, *, preview=False):
                   "anonymization": {"engine": ENGINE, "masked": result.counts}}
     sections = ([{"titolo": "Note", "testo": masked_notes}] if masked_notes else [])
     sections += [{"titolo": "Documento allegato", "testo": masked_document}] if masked_document else []
-    sections += [{"titolo": f"Relazione precedente {index}", "testo": text} for index, text in enumerate(masked_reports, 1)]
+    sections += [{"titolo": title, "testo": text} for title, text in zip(report_titles, masked_reports)]
     return {"parent_mongo_id": parent["_id"], "patient_name": " ".join([parent.get("nome", ""), parent.get("cognome", "")]).strip(),
             "evaluations_used": ids, "provenance": provenance, "user_prompt": prompt,
             "system_prompt": effective_system, "token_table": result.table,

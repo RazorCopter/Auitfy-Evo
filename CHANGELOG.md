@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.18.5] - 2026-12-23 (Autify-Evo — Anteprima a Schede)
+
+### Changed
+- **Anteprima prima dell'invio:** finestra più larga e una scheda per ogni testo (note, documento allegato, ogni relazione precedente con la sua data). La conferma si attiva dopo aver aperto tutte le schede.
+
 ## [5.18.4] - 2026-12-23 (Autify-Evo — Test Connessione IA)
 
 ### Fixed
