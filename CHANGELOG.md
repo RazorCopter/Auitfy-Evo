@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.18.2] - 2026-12-23 (Autify-Evo — Relazioni Precedenti da Approvare)
+
+### Fixed
+- **Relazioni salvate da versioni precedenti:** risultavano *Approvata* nell'elenco e *Bozza* nel contesto, senza il pulsante per approvarle. Ora sono indicate *Da approvare*, si possono approvare e solo dopo si possono riutilizzare come contesto.
+
 ## [5.18.1] - 2026-12-23 (Autify-Evo — Leggibilità in Modalità Scura)
 
 ### Fixed

@@ -1405,6 +1405,7 @@ export function MultidimensionalView({
                             >
                               <Checkbox
                                 checked={checked}
+                                disabled={rep.review_status !== "approved"}
                                 onCheckedChange={(v) =>
                                   setSelectedHistoryIds((prev) =>
                                     v
@@ -1417,7 +1418,7 @@ export function MultidimensionalView({
                                 Relazione del {rep.timestamp.slice(0, 10)} (
                                 {rep.review_status === "approved"
                                   ? "Approvata"
-                                  : "Bozza"}
+                                  : "Da approvare"}
                                 )
                               </span>
                             </label>
@@ -1525,7 +1526,8 @@ export function MultidimensionalView({
               ) : (
                 <div className="space-y-3">
                   {savedAiReports.map((rep) => {
-                    const isDraft = rep.review_status === "draft";
+                    // Anche le relazioni salvate da versioni precedenti vanno approvate.
+                    const isApproved = rep.review_status === "approved";
                     return (
                       <div
                         key={rep.id}
@@ -1535,8 +1537,12 @@ export function MultidimensionalView({
                           <span className="text-xs font-bold text-foreground">
                             {rep.timestamp.slice(0, 10)}
                           </span>
-                          <Badge variant={isDraft ? "secondary" : "default"}>
-                            {isDraft ? "Bozza" : "Approvata"}
+                          <Badge variant={isApproved ? "default" : "secondary"}>
+                            {isApproved
+                              ? "Approvata"
+                              : rep.review_status === "draft"
+                                ? "Bozza"
+                                : "Da approvare"}
                           </Badge>
                         </div>
                         <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
@@ -1626,7 +1632,7 @@ export function MultidimensionalView({
                               Note
                             </Button>
                           )}
-                          {canApproveReports && isDraft && (
+                          {canApproveReports && !isApproved && (
                             <Button
                               size="sm"
                               onClick={() => handleApproveReport(rep)}
