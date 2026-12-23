@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.18.9] - 2026-12-23 (Autify-Evo — Sfera di Particelle e PDF)
+
+### Changed
+- **Animazione dell'analisi IA:** vera sfera di particelle in tre dimensioni, con il cronometro sotto.
+- **Partenza al clic:** l'avanzamento comincia dall'anonimizzazione dei dati e mostra anche il controllo del testo da parte dell'educatore. Il cronometro si ferma durante la lettura.
+
+### Fixed
+- **PDF della relazione:** niente più quadratini al posto dei caratteri speciali, nomi dei grafici a capo invece che troncati, parole non spezzate nelle tabelle, titoli mai soli in fondo alla pagina, elenchi rientrati.
+
 ## [5.18.8] - 2026-12-23 (Autify-Evo — Grafici nel PDF della Relazione)
 
 ### Added

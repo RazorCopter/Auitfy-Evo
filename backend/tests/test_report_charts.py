@@ -4,9 +4,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.pdfbase.pdfmetrics import stringWidth
 
-from app.pdf_generator import generate_ai_analysis_pdf
-from app.report_charts import build_charts, chart_flowables, with_maxima
+from app.pdf_generator import _column_widths, generate_ai_analysis_pdf
+from app.pdf_service import printable
+from app.report_charts import _drawing, build_charts, chart_flowables, with_maxima
 from app.routers import ai
 
 SNAPSHOT = {"nome": "Griglia <prova>", "sezioni": [{"codice_sezione": "OT", "titolo_sezione": "Tempo", "domande": [
@@ -73,3 +75,22 @@ def test_ai_receives_the_real_maximum_of_yes_no_areas():
         {"codice": f"OT{i}", "opzioni": [{"punteggio": 1}, {"punteggio": 0}]} for i in range(10)]}]}
     assert with_maxima(analysis(10), snapshot)["domini"][0]["punteggio_massimo"] == 10
     assert "punteggio_massimo" not in with_maxima(analysis(10, standard=9), snapshot)["domini"][0]
+
+
+def test_characters_missing_from_the_pdf_font_are_replaced():
+    assert printable("Self\u2011Sufficiency \u2265 3 \u2192 San Martín’s") == "Self-Sufficiency >= 3 -> San Martín’s"
+
+
+def test_long_chart_names_wrap_instead_of_being_cut():
+    name = "Attività relative alla vita nell'ambiente domestico e nella comunità"
+    chart = {"tipo": "standard", "sostegno": True, "data_precedente": None,
+             "domini": [{"nome": name, "valore": 10, "max": 20, "precedente": None}]}
+    texts = [item.text for item in _drawing(chart).contents if hasattr(item, "text")]
+    assert " ".join(texts[:-1]) == name
+
+
+def test_table_columns_do_not_split_words():
+    widths = _column_widths([["Dominio", "A", "B", "Cosa si osserva", "Livello"],
+                             ["Autodeterminazione", "8", "12", "testo lungo " * 8, "Da sostenere"]], 482)
+    assert widths[0] >= stringWidth("Autodeterminazione", "Helvetica", 10) + 12
+    assert round(sum(widths)) == 482

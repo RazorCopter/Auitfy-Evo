@@ -3,10 +3,18 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import type { AIJobDetail } from "@/lib/types";
-import { ParticleCore, type ParticleCoreState } from "@/components/shared/ParticleCore";
+import { ParticleSphere, type ParticleSphereState } from "@/components/shared/ParticleSphere";
 import { cn } from "@/lib/utils";
 
+/** "review" è l'attesa della conferma sul testo anonimizzato; nelle altre fasi lavora il server. */
+export type AiAnalysisPhase = "anonymizing" | "review" | "running";
+
 interface AiAnalysisProgressProps {
+  phase: AiAnalysisPhase;
+  /** Vero se il testo anonimizzato va controllato prima dell'invio. */
+  needsReview: boolean;
+  /** Durata misurata dell'anonimizzazione, quando è finita. */
+  anonymizedSeconds: number | null;
   /** Stato letto dal server; null finché la richiesta non è stata accettata. */
   job: AIJobDetail | null;
   /** Fonti inviate, per esempio "6 valutazioni, 1 allegato". */
@@ -25,18 +33,48 @@ const formatSeconds = (value: number) => {
 const formatClock = (value: number) =>
   `${Math.floor(value / 60)}:${String(Math.floor(value) % 60).padStart(2, "0")}`;
 
-/** Ogni passaggio e ogni tempo vengono dal server: qui non si simula nulla. */
-export function AiAnalysisProgress({ job, sources }: AiAnalysisProgressProps) {
+/** Ogni passaggio e ogni tempo sono reali: qui non si simula nulla. */
+export function AiAnalysisProgress({
+  phase,
+  needsReview,
+  anonymizedSeconds,
+  job,
+  sources,
+}: AiAnalysisProgressProps) {
   const [elapsed, setElapsed] = useState(0);
 
+  // Il cronometro si ferma mentre si legge il testo anonimizzato.
   useEffect(() => {
-    const start = Date.now();
-    const timer = setInterval(() => setElapsed((Date.now() - start) / 1000), 500);
+    if (phase === "review") return;
+    let last = Date.now();
+    const timer = setInterval(() => {
+      const now = Date.now();
+      const passed = (now - last) / 1000;
+      last = now;
+      setElapsed((value) => value + passed);
+    }, 500);
     return () => clearInterval(timer);
-  }, []);
+  }, [phase]);
 
-  const current = !job ? 0 : !job.sent_at ? 1 : !job.received_at ? 2 : 3;
-  const core: ParticleCoreState = current < 2 ? "waiting" : current === 2 ? "writing" : "saving";
+  const active =
+    phase === "anonymizing"
+      ? "anonymize"
+      : phase === "review"
+        ? "review"
+        : !job?.sent_at
+          ? "queue"
+          : !job.received_at
+            ? "write"
+            : "save";
+  const sphere = (
+    {
+      anonymize: "scanning",
+      review: "paused",
+      queue: "waiting",
+      write: "writing",
+      save: "saving",
+    } satisfies Record<typeof active, ParticleSphereState>
+  )[active];
 
   const expected = job?.expected_seconds;
   const writingFor = secondsBetween(job?.sent_at, job?.server_time) ?? 0;
@@ -47,25 +85,39 @@ export function AiAnalysisProgress({ job, sources }: AiAnalysisProgressProps) {
       : `Di solito questo modello impiega circa ${formatSeconds(expected)}.`;
 
   const steps = [
-    { label: "Dati anonimizzati e controllati", note: sources, time: null },
+    { id: "anonymize", label: "Anonimizzazione dei dati", note: sources, time: anonymizedSeconds },
+    ...(needsReview
+      ? [
+          {
+            id: "review",
+            label: "Il tuo controllo del testo",
+            note: "Nulla parte finché non confermi.",
+            time: null,
+          },
+        ]
+      : []),
     {
+      id: "queue",
       label: "Richiesta presa in carico",
       note: "In coda: parte appena il server è libero.",
       time: secondsBetween(job?.created_at, job?.sent_at),
     },
     {
+      id: "write",
       label: "Il modello scrive la relazione",
       note: estimate,
       time: secondsBetween(job?.sent_at, job?.received_at),
     },
-    { label: "Nomi rimessi al loro posto e bozza salvata", note: "", time: null },
+    { id: "save", label: "Nomi rimessi al loro posto e bozza salvata", note: "", time: null },
   ];
+  const current = steps.findIndex((step) => step.id === active);
 
   return (
     <div className="flex flex-col items-center gap-5 py-2">
-      <ParticleCore state={core}>
-        <span className="text-lg font-bold tabular-nums text-foreground">{formatClock(elapsed)}</span>
-      </ParticleCore>
+      <div className="flex flex-col items-center">
+        <ParticleSphere state={sphere} />
+        <span className="text-2xl font-bold tabular-nums text-foreground">{formatClock(elapsed)}</span>
+      </div>
 
       <p className="sr-only" role="status">
         {steps[current].label}
@@ -75,7 +127,7 @@ export function AiAnalysisProgress({ job, sources }: AiAnalysisProgressProps) {
           const done = index < current;
           const running = index === current;
           return (
-            <li key={step.label} className="flex gap-3 text-sm">
+            <li key={step.id} className="flex gap-3 text-sm">
               <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
                 {done ? (
                   <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-300" />

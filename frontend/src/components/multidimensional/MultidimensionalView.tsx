@@ -47,7 +47,10 @@ import { ChartTooltip } from "@/components/charts/tooltip";
 import HoldButton from "@/components/kokonutui/hold-button";
 import { getAuthSession } from "@/lib/auth/session";
 import { EvaluationDetailView } from "@/components/evaluation-detail/EvaluationDetailView";
-import { AiAnalysisProgress } from "@/components/multidimensional/AiAnalysisProgress";
+import {
+  AiAnalysisProgress,
+  type AiAnalysisPhase,
+} from "@/components/multidimensional/AiAnalysisProgress";
 import { AnonymizationPreview } from "@/components/multidimensional/AnonymizationPreview";
 import { DocumentReaderView } from "@/components/reader/DocumentReaderView";
 import { Button } from "@/components/ui/button";
@@ -230,7 +233,8 @@ export function MultidimensionalView({
   const [keepTerms, setKeepTerms] = useState<string[]>([]);
   // Resta sulla scheda aperta quando i dati si ricaricano, per esempio a fine analisi.
   const [activeTab, setActiveTab] = useState("profilo");
-  const [analyzing, setAnalyzing] = useState(false);
+  const [aiPhase, setAiPhase] = useState<AiAnalysisPhase | null>(null);
+  const [anonymizedSeconds, setAnonymizedSeconds] = useState<number | null>(null);
   const [aiJob, setAiJob] = useState<AIJobDetail | null>(null);
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -388,18 +392,24 @@ export function MultidimensionalView({
     .filter(Boolean)
     .join(", ");
 
+  // I testi liberi partono solo dopo aver controllato l'anteprima anonimizzata.
+  const needsReview =
+    Boolean(aiNotes.trim() || attachment) || selectedHistoryIds.length > 0;
+
   const loadPreview = async (mask: string[], keep: string[]) => {
     setPreviewing(true);
     try {
       setPreview(await autifyApi.previewAiText(buildAiRequest(mask, keep)));
       setMaskTerms(mask);
       setKeepTerms(keep);
+      return true;
     } catch (err) {
       toast.error(
         err instanceof ApiError
           ? err.message
           : "Impossibile preparare il testo anonimizzato."
       );
+      return false;
     } finally {
       setPreviewing(false);
     }
@@ -410,9 +420,14 @@ export function MultidimensionalView({
       toast.warning("Seleziona almeno una valutazione fonte.");
       return;
     }
-    // I testi liberi partono solo dopo aver controllato l'anteprima anonimizzata.
-    if (aiNotes.trim() || attachment || selectedHistoryIds.length > 0) {
-      await loadPreview([], []);
+    setAiJob(null);
+    setAnonymizedSeconds(null);
+    setAiPhase("anonymizing");
+    if (needsReview) {
+      const start = Date.now();
+      const ready = await loadPreview([], []);
+      setAnonymizedSeconds((Date.now() - start) / 1000);
+      setAiPhase(ready ? "review" : null);
       return;
     }
     await handleRunAi();
@@ -420,14 +435,17 @@ export function MultidimensionalView({
 
   const handleRunAi = async (previewHash?: string) => {
     setPreview(null);
-    setAiJob(null);
-    setAnalyzing(true);
+    if (previewHash) setAiPhase("running");
+    const start = Date.now();
     try {
       const res = await autifyApi.analyzeWithAi({
         ...buildAiRequest(maskTerms, keepTerms),
         external_content_confirmed: Boolean(previewHash),
         preview_hash: previewHash,
       });
+      // Senza testi liberi il server anonimizza mentre accetta la richiesta.
+      if (!previewHash) setAnonymizedSeconds((Date.now() - start) / 1000);
+      setAiPhase("running");
 
       if (res.job_id) {
         let done = false;
@@ -455,7 +473,7 @@ export function MultidimensionalView({
           : "Errore durante l'elaborazione IA."
       );
     } finally {
-      setAnalyzing(false);
+      setAiPhase(null);
     }
   };
 
@@ -1328,9 +1346,30 @@ export function MultidimensionalView({
                 )}
               </div>
 
-              {analyzing ? (
-                <AiAnalysisProgress job={aiJob} sources={aiSources} />
-              ) : (
+              {aiPhase && (
+                <AiAnalysisProgress
+                  phase={aiPhase}
+                  needsReview={needsReview}
+                  anonymizedSeconds={anonymizedSeconds}
+                  job={aiJob}
+                  sources={aiSources}
+                />
+              )}
+              {preview && (
+                <AnonymizationPreview
+                  preview={preview}
+                  maskTerms={maskTerms}
+                  keepTerms={keepTerms}
+                  busy={previewing}
+                  onTermsChange={loadPreview}
+                  onCancel={() => {
+                    setPreview(null);
+                    setAiPhase(null);
+                  }}
+                  onConfirm={() => handleRunAi(preview.preview_hash)}
+                />
+              )}
+              {!aiPhase && (
                 <>
                   <div className="space-y-2">
                     <span className="text-xs font-bold text-muted-foreground">
@@ -1465,30 +1504,13 @@ export function MultidimensionalView({
                     )}
                   </div>
 
-                  {preview && (
-                    <AnonymizationPreview
-                      preview={preview}
-                      maskTerms={maskTerms}
-                      keepTerms={keepTerms}
-                      busy={previewing}
-                      onTermsChange={loadPreview}
-                      onCancel={() => setPreview(null)}
-                      onConfirm={() => handleRunAi(preview.preview_hash)}
-                    />
-                  )}
-
                   <Button
                     onClick={handleGenerate}
-                    disabled={
-                      previewing ||
-                      (capabilities !== null && !capabilities.can_analyze)
-                    }
+                    disabled={capabilities !== null && !capabilities.can_analyze}
                     className="w-full gap-2 rounded-xl font-bold"
                   >
                     <Sparkles className="h-4 w-4" />
-                    {previewing
-                      ? "Preparo il testo anonimizzato..."
-                      : "Genera Relazione Educativa IA"}
+                    Genera Relazione Educativa IA
                   </Button>
                 </>
               )}

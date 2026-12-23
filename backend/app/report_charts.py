@@ -5,10 +5,11 @@ I numeri arrivano dall'analisi calcolata da Autify, mai dal testo scritto dall'I
 from reportlab.graphics.shapes import Drawing, Line, Rect, String
 from reportlab.lib.colors import HexColor
 from reportlab.lib.units import cm
+from reportlab.lib.utils import simpleSplit
 from reportlab.platypus import KeepTogether, Paragraph, Spacer
 
 from .evaluation_contract import question_contract
-from .pdf_service import xml_text
+from .pdf_service import printable, xml_text
 
 _BAR = HexColor("#4F7CAC")
 _ATTENTION = HexColor("#E07A2F")
@@ -138,19 +139,21 @@ def _drawing(chart):
     width, label_width, value_width = 17 * cm, 6.2 * cm, 2.6 * cm
     track = width - label_width - value_width
     compare = bool(chart.get("data_precedente"))
-    row = 25 if compare else 18
     domains = chart["domini"]
-    height = row * len(domains) + 4
+    # Nomi lunghi su più righe, mai troncati.
+    names = [simpleSplit(printable(d["nome"]), "Helvetica", 8.5, label_width - 8) or [""] for d in domains]
+    rows = [max(25 if compare else 18, 10 * len(lines) + 8) for lines in names]
+    height = sum(rows) + 4
     drawing = Drawing(width, height)
-    for index, domain in enumerate(domains):
-        top = height - 2 - row * index
+    top = height - 2
+    for domain, lines, row in zip(domains, names, rows):
         value, maximum, old = domain["valore"], domain["max"], domain.get("precedente")
         length = track * max(0, min(value, maximum)) / maximum
         standard = chart["tipo"] == "standard"
         attention = standard and (value >= 13 if chart["sostegno"] else value <= 7)
-        name = domain["nome"] if len(domain["nome"]) <= 38 else domain["nome"][:37] + "…"
-        drawing.add(String(label_width - 8, top - 12, name, fontName="Helvetica", fontSize=8.5,
-                           fillColor=_TEXT, textAnchor="end"))
+        for number, line in enumerate(lines):
+            drawing.add(String(label_width - 8, top - 12 - 10 * number, line, fontName="Helvetica",
+                               fontSize=8.5, fillColor=_TEXT, textAnchor="end"))
         drawing.add(Rect(label_width, top - 15, track, 11, fillColor=_TRACK, strokeColor=None))
         drawing.add(Rect(label_width, top - 15, length, 11, strokeColor=None,
                          fillColor=_ATTENTION if attention else _BAR))
@@ -161,6 +164,7 @@ def _drawing(chart):
             text += f"  (prima {old})"
         drawing.add(String(label_width + track + 6, top - 12, text, fontName="Helvetica-Bold",
                            fontSize=8.5, fillColor=_TEXT))
+        top -= row
     if chart["tipo"] == "standard":
         mean = label_width + track / 2
         drawing.add(Line(mean, 0, mean, height, strokeColor=_MUTED, strokeWidth=0.8,

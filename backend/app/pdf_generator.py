@@ -12,13 +12,14 @@ from typing import List, Dict, Optional
 import matplotlib
 matplotlib.use('Agg')
 from matplotlib.figure import Figure
-from .pdf_service import serialized_pdf, xml_text
+from .pdf_service import printable, serialized_pdf, xml_text
 from .report_charts import chart_flowables
 import numpy as np
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import cm
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.lib.colors import Color, HexColor, white, black
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
@@ -1613,8 +1614,32 @@ def generate_evaluation_pdf(
     doc.build(story)
     return buf.getvalue()
 
+def _column_widths(cells: list, total: float) -> list:
+    """Larghezze in base al contenuto, senza spezzare le parole (cells: righe di testo semplice)."""
+    columns = len(cells[0])
+    rows = [(row + [""] * columns)[:columns] for row in cells]
+    padding = 14
+    minimum, weight = [], []
+    for column in zip(*rows):
+        words = [w.replace("**", "") for cell in column for w in cell.split()]
+        # Grassetto per tutte: è la misura più larga che una parola può avere in tabella.
+        minimum.append(max((stringWidth(w, "Helvetica-Bold", 10) for w in words), default=0) + padding)
+        weight.append(max(1, sum(len(cell) for cell in column) / len(column)) ** 0.5)
+    if sum(minimum) >= total:
+        return [total * m / sum(minimum) for m in minimum]
+    spare = total - sum(minimum)
+    return [m + spare * w / sum(weight) for m, w in zip(minimum, weight)]
+
+
 def _parse_markdown_to_flowables(text: str, styles) -> list:
     flowables = []
+    text = printable(text)
+    list_style = ParagraphStyle('ReportList', parent=styles['Normal'], leftIndent=14, bulletIndent=3,
+                                spaceAfter=2)
+    # Un titolo resta sempre con ciò che segue, mai da solo in fondo alla pagina.
+    headings = {level: ParagraphStyle(f'ReportH{level}', parent=styles[f'Heading{level}'], keepWithNext=1,
+                                      spaceAfter=10 - level * 2) for level in (1, 2, 3)}
+    after_heading = False
     # Simplified bold replacement
     def _bold(text: str) -> str:
         text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
@@ -1630,7 +1655,8 @@ def _parse_markdown_to_flowables(text: str, styles) -> list:
         line = lines[i]
         stripped = line.strip()
         if not stripped:
-            flowables.append(Spacer(1, 6))
+            if not after_heading:
+                flowables.append(Spacer(1, 6))
             i += 1
             continue
             
@@ -1641,6 +1667,7 @@ def _parse_markdown_to_flowables(text: str, styles) -> list:
                 i += 1
             
             table_data = []
+            plain = []
             for t_line in table_lines:
                 inner = t_line[1:-1]
                 cells = [c.strip() for c in inner.split('|')]
@@ -1650,12 +1677,10 @@ def _parse_markdown_to_flowables(text: str, styles) -> list:
                 
                 row = [Paragraph(_bold(c), styles['Normal']) for c in cells]
                 table_data.append(row)
+                plain.append(cells)
             
             if table_data:
-                num_cols = len(table_data[0]) if table_data else 1
-                col_width = (17 * cm) / num_cols if num_cols > 0 else 17 * cm
-                
-                t = Table(table_data, colWidths=[col_width] * num_cols, style=TableStyle([
+                t = Table(table_data, colWidths=_column_widths(plain, 17 * cm), repeatRows=1, style=TableStyle([
                     ('BACKGROUND', (0,0), (-1,0), HexColor('#E0F2F1')),
                     ('TEXTCOLOR', (0,0), (-1,0), HexColor('#004D40')),
                     ('ALIGN', (0,0), (-1,-1), 'LEFT'),
@@ -1669,19 +1694,17 @@ def _parse_markdown_to_flowables(text: str, styles) -> list:
                 flowables.append(Spacer(1, 12))
             continue
 
+        after_heading = stripped.startswith(('# ', '## ', '### '))
         if stripped.startswith('# '):
-            flowables.append(Paragraph(_bold(stripped[2:]), styles['Heading1']))
-            flowables.append(Spacer(1, 12))
+            flowables.append(Paragraph(_bold(stripped[2:]), headings[1]))
         elif stripped.startswith('## '):
-            flowables.append(Paragraph(_bold(stripped[3:]), styles['Heading2']))
-            flowables.append(Spacer(1, 8))
+            flowables.append(Paragraph(_bold(stripped[3:]), headings[2]))
         elif stripped.startswith('### '):
-            flowables.append(Paragraph(_bold(stripped[4:]), styles['Heading3']))
-            flowables.append(Spacer(1, 6))
+            flowables.append(Paragraph(_bold(stripped[4:]), headings[3]))
         elif stripped.startswith('- ') or stripped.startswith('* '):
-            flowables.append(Paragraph(f'<bullet>•</bullet> {_bold(stripped[2:])}', styles['Normal']))
+            flowables.append(Paragraph(f'<bullet>•</bullet>{_bold(stripped[2:])}', list_style))
         elif stripped[0].isdigit() and stripped[1:].startswith('. '):
-            flowables.append(Paragraph(f'<bullet>{stripped[0]}.</bullet> {_bold(stripped[3:])}', styles['Normal']))
+            flowables.append(Paragraph(f'<bullet>{stripped[0]}.</bullet>{_bold(stripped[3:])}', list_style))
         else:
             flowables.append(Paragraph(_bold(stripped), styles['Normal']))
             flowables.append(Spacer(1, 6))
