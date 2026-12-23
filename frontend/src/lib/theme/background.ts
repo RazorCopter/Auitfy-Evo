@@ -4,6 +4,11 @@ export type BackgroundPresetId =
   | "puzzle"
   | "architectural"
   | "abstract"
+  | "costellazione"
+  | "incastro"
+  | "infinito"
+  | "percorso"
+  | "mosaico"
   | "minimal"
   | "custom";
 
@@ -52,6 +57,41 @@ export const BACKGROUND_PRESETS: {
     description: "Sfondo a velature morbide",
     lightImageUrl: "/images/dashboard/10_canvas_abstract.jpg",
     darkImageUrl: "/images/bg_abstract_dark.jpg",
+  },
+  {
+    id: "costellazione",
+    label: "Costellazione",
+    description: "Tasselli di puzzle uniti da fili di luce",
+    lightImageUrl: "/images/bg_costellazione_light.jpg",
+    darkImageUrl: "/images/bg_costellazione_dark.jpg",
+  },
+  {
+    id: "incastro",
+    label: "Incastro",
+    description: "Due tasselli che si uniscono",
+    lightImageUrl: "/images/bg_incastro_light.jpg",
+    darkImageUrl: "/images/bg_incastro_dark.jpg",
+  },
+  {
+    id: "infinito",
+    label: "Infinito",
+    description: "Il simbolo della neurodiversità in vetro colorato",
+    lightImageUrl: "/images/bg_infinito_light.jpg",
+    darkImageUrl: "/images/bg_infinito_dark.jpg",
+  },
+  {
+    id: "percorso",
+    label: "Percorso",
+    description: "Passi in crescita lungo una scia luminosa",
+    lightImageUrl: "/images/bg_percorso_light.jpg",
+    darkImageUrl: "/images/bg_percorso_dark.jpg",
+  },
+  {
+    id: "mosaico",
+    label: "Mosaico",
+    description: "Tessere esagonali in vetro",
+    lightImageUrl: "/images/bg_mosaico_light.jpg",
+    darkImageUrl: "/images/bg_mosaico_dark.jpg",
   },
   {
     id: "minimal",

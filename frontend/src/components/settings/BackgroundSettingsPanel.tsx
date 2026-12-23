@@ -183,7 +183,7 @@ export function BackgroundSettingsPanel() {
         <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
           Sfondi Predefiniti
         </Label>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {BACKGROUND_PRESETS.map((preset) => {
             const active = settings.preset === preset.id;
             const previewUrl =
@@ -201,7 +201,7 @@ export function BackgroundSettingsPanel() {
                     : "border-border/80 bg-card/70 hover:border-primary/35 hover:bg-card"
                 }`}
               >
-                <div className="relative h-28 w-full overflow-hidden bg-gradient-to-br from-slate-100 via-blue-50/50 to-slate-200 dark:from-slate-900 dark:via-slate-800/50 dark:to-slate-800">
+                <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-slate-100 via-blue-50/50 to-slate-200 dark:from-slate-900 dark:via-slate-800/50 dark:to-slate-800">
                   {previewUrl ? (
                     <img
                       src={previewUrl}

@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.19.0] - 2026-12-23 (Autify-Evo — Cinque Nuovi Sfondi)
+
+### Added
+- **Sfondi:** Costellazione, Incastro, Infinito, Percorso e Mosaico, ognuno con versione chiara e scura, selezionabili in *Aspetto & Sfondo*. Lo sfondo predefinito non cambia.
+
 ## [5.18.9] - 2026-12-23 (Autify-Evo — Sfera di Particelle e PDF)
 
 ### Changed
