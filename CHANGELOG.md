@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.20.1] - 2026-12-26 (Autify-Evo — Descrizioni SIS nel PDF)
+
+### Fixed
+- **PDF della valutazione SIS:** le attività di protezione e tutela della Sezione 2 riportano il testo del modulo ufficiale. Prima P5, P6, P7 e P8 avevano la descrizione di altre attività. I punteggi non cambiano.
+
 ## [5.20.0] - 2026-12-23 (Autify-Evo — Correzione dei Voti SIS Fuori Scala)
 
 ### Added

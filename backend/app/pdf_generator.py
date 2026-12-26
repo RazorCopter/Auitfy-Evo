@@ -12,6 +12,7 @@ from typing import List, Dict, Optional
 import matplotlib
 matplotlib.use('Agg')
 from matplotlib.figure import Figure
+from .evaluation_contract import question_contract
 from .pdf_service import printable, serialized_pdf, xml_text
 from .report_charts import chart_flowables
 import numpy as np
@@ -1421,24 +1422,16 @@ def generate_evaluation_pdf(
         story.append(Paragraph("Sezione 2: Attività di Tutela e Rappresentanza (Priorità)", section_header))
         story.append(Paragraph("Le 4 attività prioritarie individuate per la tutela legale e l'advocacy dell'utente:", ParagraphStyle('SubSectionText', parent=styles['Normal'], fontSize=9, textColor=MID_GREY, spaceAfter=8)))
         
-        p_texts = {
-            "P1": "Sostenere la persona nel difendere i propri diritti / autosostenersi",
-            "P2": "Sostenere la persona nel gestire il denaro / finanze",
-            "P3": "Sostenere la persona nel proteggersi da situazioni di abuso o sfruttamento",
-            "P4": "Sostenere la persona nell'esercitare responsabilità legali",
-            "P5": "Sostenere la persona nel compiere scelte e prendere decisioni sulla propria vita",
-            "P6": "Sostenere la persona nel far valere i propri diritti civili / voto",
-            "P7": "Sostenere la persona nell'accedere a servizi di tutela giuridica o advocacy",
-            "P8": "Sostenere la persona nell'assumere ruoli di rappresentanza o leadership"
-        }
-        
+        questions = question_contract(scale)[1]
         top4 = analysis.get("sezione_2_top4", [])
         if top4:
             top4_rows = []
             for rank, item in enumerate(top4, 1):
                 item_id = item.get("id")
                 score = item.get("punteggio_grezzo")
-                desc = p_texts.get(item_id, f"Attività di tutela {item_id}")
+                # Il testo è quello della domanda compilata, non una descrizione a parte.
+                question = questions.get(item_id, ({},))[0]
+                desc = question.get("testo_domanda") or question.get("testo") or f"Attività di tutela {item_id}"
                 top4_rows.append([
                     Paragraph(f"<b>{rank}°</b>", ParagraphStyle('RankStyle', parent=styles['Normal'], fontSize=9, alignment=TA_CENTER)),
                     Paragraph(f"<b>{xml_text(item_id)}</b>", ParagraphStyle('ItemIdStyle', parent=styles['Normal'], fontSize=9, alignment=TA_CENTER)),
